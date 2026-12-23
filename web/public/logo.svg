@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 -765 2727 815" fill="#c0392b" role="img" aria-label="Sapumili">
+<!--
+  Logo of Sapumili, written in Inuktitut syllabics. The outlines come from Noto Sans
+  Canadian Aboriginal (SIL Open Font License 1.1). They are stored as paths because few
+  systems have a font for these characters: as text, many visitors would see empty boxes.
+-->
+  <path d="M440 0H519V-85C519 -323 394 -458 167 -458H146V-714H68V-387H146C349 -387 440 -293 440 -67Z" />
+  <path d="M626 10H636L1249 -350V-364L636 -725H626V-641L1124 -357L626 -74Z" />
+  <path d="M1356 0H1434V-643H1830V-714H1356Z" />
+  <path d="M2190 0H2289V-71H2186C2083 -71 2016 -143 2016 -250C2016 -375 2083 -430 2223 -430H2715V-500H2212C2029 -500 1938 -417 1938 -249C1938 -99 2039 0 2190 0Z" />
+</svg>

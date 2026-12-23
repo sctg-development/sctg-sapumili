@@ -1,0 +1,67 @@
+{
+  "nav": {
+    "home": "首页"
+  },
+  "home": {
+    "brand": "Sapumili",
+    "title": "项目文档",
+    "tagline": "代码、图纸、原理图和手册集中在一处",
+    "welcome": "请浏览以下文件夹。加密文件在您的浏览器中解密，您的密钥不会离开浏览器。",
+    "sections": "栏目",
+    "sign_in": "请登录以查看可用栏目。"
+  },
+  "auth": {
+    "title": "安全访问",
+    "subtitle": "输入您的凭据以访问技术文件。",
+    "username_label": "用户名",
+    "username_placeholder": "例如:user042",
+    "key_label": "私钥",
+    "key_placeholder": "AGE-SECRET-KEY-1...",
+    "login": "登录",
+    "logout": "退出",
+    "error_required": "私钥为必填项。",
+    "error_format": "密钥格式无效（必须以 AGE-SECRET-KEY-1 开头）。",
+    "memory_note": "密钥仅保存在内存中，退出登录或刷新页面后即被清除。"
+  },
+  "files": {
+    "loading": "加载文件中...",
+    "error_load": "无法加载文件树。",
+    "decrypt_loading": "解密中...",
+    "decrypt_error": "解密错误，请检查您的密钥。",
+    "download": "下载",
+    "download_zip": "下载为 ZIP",
+    "no_selection": "选择一个文件以预览。",
+    "select_all": "全选",
+    "deselect_all": "取消全选",
+    "selected": "已选择 {{count}} 个文件",
+    "lang_fr": "法语",
+    "lang_en": "英语",
+    "lang_zh": "中文",
+    "cache": {
+      "title": "离线加密缓存",
+      "entries": "条目",
+      "size": "大小",
+      "hits": "命中",
+      "misses": "未命中",
+      "clear": "清空"
+    },
+    "retry": "重试",
+    "resize_panel": "调整面板大小",
+    "select": "选择 {{name}}",
+    "document_language": "文档语言"
+  },
+  "viewer": {
+    "loading": "加载查看器...",
+    "error": "无法显示此文件。",
+    "unsupported": "此类文件暂无查看器，您可以下载它。",
+    "code": {
+      "definition": "转到定义（已发布索引）",
+      "implementation": "转到实现（已发布索引）",
+      "go_back": "返回",
+      "go_forward": "前进",
+      "not_found": "未找到‘{{symbol}}’的定义",
+      "pick_definition": "‘{{symbol}}’的定义"
+    },
+    "truncated": "仅显示前 {{count}} 行。请下载文件以查看全部内容。"
+  }
+}

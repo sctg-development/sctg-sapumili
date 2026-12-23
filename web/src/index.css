@@ -1,0 +1,169 @@
+/* Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development */
+/* Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md). */
+/* Order matters: the component library and our own rules override Tailwind. */
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@sctg/tracespace-view/style.css";
+/* Tailwind ignores node_modules by default, and would drop the classes of this viewer. */
+@source "../node_modules/@sctg/tracespace-view/src";
+
+@theme {
+  /* Colours are named after what they look like. Pages use them through the names of
+     the theme below, so that a new palette is changed in a single place. */
+  /* Paper / cream palette */
+  --color-paper-50:  #fdfaf2;
+  --color-paper-100: #f7f0d8;
+  --color-paper-200: #f0e4b8;
+  --color-paper-300: #e8d595;
+  --color-paper-400: #dfc370;
+  --color-paper-500: #d4ae4a;
+
+  /* Technical red accent */
+  /* Also used for errors: keep a contrast of at least 4.5 on the paper colours. */
+  --color-tech-red:       #c0392b;
+  --color-tech-red-dark:  #922b21;
+  --color-tech-red-light: #e74c3c;
+
+  /* Ink / dark */
+  --color-ink-900: #0d0d0d;
+  --color-ink-800: #1a1a1a;
+  --color-ink-700: #2d2d2d;
+  --color-ink-600: #4a4a4a;
+  --color-ink-400: #888888;
+  --color-ink-200: #cccccc;
+
+  /* Fonts */
+  /* The names after the first one are used while the font loads, or if it is missing. */
+  --font-mono: "Share Tech Mono", "Courier New", monospace;
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+
+  /* Primary color mapping (not in HeroUI shared/theme.css) */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  /* Secondary & tertiary color mapping — paper palette */
+  --color-secondary: #e8d595;
+  --color-secondary-foreground: #1a1a1a;
+  --color-tertiary: #dfc370;
+  --color-tertiary-foreground: #1a1a1a;
+}
+
+/* HeroUI semantic color overrides — light theme */
+/* There is no dark theme: plans and scanned documents have a white background. */
+.light {
+  --background:           #f9f2e2;   /* warm paper */
+  --foreground:           #1a1a1a;   /* ink black */
+  --accent:               #c0392b;   /* tech red */
+  --accent-foreground:    #fdfaf2;
+  /* Colour of secondary TEXTS in HeroUI 3, despite a name often used for backgrounds:
+     a light value makes help texts and placeholders unreadable. */
+  --muted:                #645a46;
+  --border:               #c8b99b;
+  --primary:              #c0392b;
+  --primary-foreground:   #fdfaf2;
+  --secondary:            #f0e8d2;
+  --secondary-foreground: #1a1a1a;
+  /* Panels and windows, slightly lighter than the page to stand out. */
+  --surface:              #fdfaf2;
+  --surface-foreground:   #1a1a1a;
+  --overlay:              #fdfaf2;
+  --overlay-foreground:   #1a1a1a;
+}
+
+/* ── Base typography ─────────────────────────────────────── */
+html, body {
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* ── Technical decoration helpers ───────────────────────── */
+/* Two red angles, as on the frame of a drawing. They are drawn by pseudo-elements, so
+   that pages only need one class and no extra tag. */
+.tech-corner {
+  position: relative;
+}
+.tech-corner::before,
+.tech-corner::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--accent);
+  border-style: solid;
+  /* Purely decorative: clicks must reach what is below. */
+  pointer-events: none;
+}
+.tech-corner::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+.tech-corner::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+/* ── Grid overlay for technical feel ────────────────────── */
+/* Graph paper made of two gradients: no image to download, and sharp at any zoom. */
+.tech-grid-bg {
+  background-image:
+    linear-gradient(rgba(200,185,155,0.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200,185,155,0.3) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── File tree styles ────────────────────────────────────── */
+/* A single line per file, with a fixed-width font so that references line up. */
+.file-tree-item {
+  @apply flex items-center gap-2 px-2 py-1 rounded cursor-pointer transition-colors;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.file-tree-item:hover {
+  background-color: rgba(192, 57, 43, 0.08);
+}
+/* Same tint as above, but stronger: the open document must stay visible on hover. */
+.file-tree-item.selected {
+  background-color: rgba(192, 57, 43, 0.15);
+  color: var(--accent);
+}
+
+/* ── Coordinate markers ──────────────────────────────────── */
+/* Small marks in the margins, like the coordinates of a map. */
+.coord-marker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+/* ── Section title ───────────────────────────────────────── */
+/* Short titles only: capital letters are tiring to read in a sentence. */
+.section-title {
+  @apply uppercase tracking-widest text-sm;
+  font-family: var(--font-mono);
+  color: var(--accent);
+  letter-spacing: 0.2em;
+}
+
+/* ── Scrollbar styling ───────────────────────────────────── */
+/* Thin bars leave more room to documents. Firefox ignores these rules and keeps its
+   own bars, which is acceptable. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-paper-200);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+/* The accent colour shows that the bar can be dragged. */
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}

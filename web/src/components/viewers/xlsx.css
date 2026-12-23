@@ -1,0 +1,39 @@
+/* Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development */
+/* Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md). */
+
+/* Plain CSS rather than utility classes: a sheet can have thousands of cells, and
+   repeating the same classes on each of them would make the page much heavier. */
+.xlsx-sheet {
+  /* `separate` is required: sticky headers lose their borders when collapsed. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.xlsx-sheet th,
+.xlsx-sheet td {
+  border-right: 1px solid #d1d5db;
+  border-bottom: 1px solid #d1d5db;
+  padding: 0.25rem 0.6rem;
+  /* Long texts are cut; the full value is given by the tooltip of the cell. */
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xlsx-sheet th {
+  position: sticky;
+  background: #f3f4f6;
+  /* Dark enough to be read, light enough not to compete with the data. */
+  color: #616161;
+  font-weight: 500;
+}
+/* Column letters stay visible when scrolling down, row numbers when scrolling right. */
+.xlsx-sheet thead th {
+  top: 0;
+  z-index: 1;
+}
+/* No z-index here: the letters must pass above the numbers in the corner. */
+.xlsx-sheet tbody th {
+  left: 0;
+}

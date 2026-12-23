@@ -1,0 +1,67 @@
+{
+  "nav": {
+    "home": "Accueil"
+  },
+  "home": {
+    "brand": "Sapumili",
+    "title": "Documents de projet",
+    "tagline": "Code, plans, schémas et manuels au même endroit",
+    "welcome": "Parcourez les dossiers ci-dessous. Les fichiers chiffrés sont déchiffrés dans votre navigateur : votre clé n'en sort jamais.",
+    "sections": "Rubriques",
+    "sign_in": "Connectez-vous pour voir les rubriques disponibles."
+  },
+  "auth": {
+    "title": "Accès sécurisé",
+    "subtitle": "Entrez vos identifiants pour accéder aux fichiers techniques.",
+    "username_label": "Nom d'utilisateur",
+    "username_placeholder": "ex: user042",
+    "key_label": "Clé privée",
+    "key_placeholder": "AGE-SECRET-KEY-1...",
+    "login": "Accéder",
+    "logout": "Déconnexion",
+    "error_required": "La clé privée est requise.",
+    "error_format": "Format de clé invalide (doit commencer par AGE-SECRET-KEY-1).",
+    "memory_note": "La clé reste en mémoire seulement. Elle est oubliée à la déconnexion ou au rechargement de la page."
+  },
+  "files": {
+    "loading": "Chargement des fichiers...",
+    "error_load": "Impossible de charger l'arborescence des fichiers.",
+    "decrypt_loading": "Déchiffrement en cours...",
+    "decrypt_error": "Erreur de déchiffrement. Vérifiez votre clé.",
+    "download": "Télécharger",
+    "download_zip": "Télécharger en ZIP",
+    "no_selection": "Sélectionnez un fichier pour le visualiser.",
+    "select_all": "Tout sélectionner",
+    "deselect_all": "Tout désélectionner",
+    "selected": "{{count}} fichier(s) sélectionné(s)",
+    "lang_fr": "Français",
+    "lang_en": "Anglais",
+    "lang_zh": "Chinois",
+    "cache": {
+      "title": "Cache chiffré hors ligne",
+      "entries": "Entrées",
+      "size": "Taille",
+      "hits": "Hits",
+      "misses": "Misses",
+      "clear": "Vider"
+    },
+    "retry": "Réessayer",
+    "resize_panel": "Redimensionner le panneau",
+    "select": "Sélectionner {{name}}",
+    "document_language": "Langue des documents"
+  },
+  "viewer": {
+    "loading": "Chargement du visualiseur...",
+    "error": "Impossible d'afficher ce fichier.",
+    "unsupported": "Ce type de fichier n'a pas encore de visionneuse. Vous pouvez le télécharger.",
+    "code": {
+      "definition": "Aller à la définition (index publié)",
+      "implementation": "Aller à l'implémentation (index publié)",
+      "go_back": "Retour",
+      "go_forward": "Suivant",
+      "not_found": "Aucune définition trouvée pour ‘{{symbol}}’",
+      "pick_definition": "Définitions de ‘{{symbol}}’"
+    },
+    "truncated": "Seules les {{count}} premières lignes sont affichées. Téléchargez le fichier pour tout voir."
+  }
+}

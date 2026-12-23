@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CAD viewer</title>
+    <style>
+      /* The CAD viewer fills its parent, which therefore needs an explicit height. */
+      html, body, #cad-root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="cad-root"></div>
+    <script type="module" src="/src/iframe/cad.ts"></script>
+  </body>
+</html>

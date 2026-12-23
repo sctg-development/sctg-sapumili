@@ -1,0 +1,34 @@
+// Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+// Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
+/** Build of the viewer: two pages, the site itself and the frame of the CAD viewer. */
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
+import { cadAssets } from './cadAssets'
+
+/** Absolute path of a file of this folder, whatever the current directory is. */
+const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+
+export default defineConfig({
+  plugins: [tailwindcss(), react(), cadAssets()],
+  css: {
+    // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,
+    // instead of stopping the build.
+    lightningcss: { errorRecovery: true },
+  },
+  build: {
+    // Recent browsers only: older ones lack what decryption and the viewers need.
+    target: 'es2023',
+    rollupOptions: {
+      input: { main: local('index.html'), cad: local('cad.html') },
+    },
+    // The CAD engine and the editor are large, but loaded only when needed.
+    chunkSizeWarningLimit: 6000,
+  },
+  test: {
+    // The tests need `localStorage` and a document, but not a real browser.
+    environment: 'jsdom',
+    include: ['tests/**/*.test.{ts,tsx}'],
+  },
+})

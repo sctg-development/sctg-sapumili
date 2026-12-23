@@ -1,0 +1,72 @@
+// Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+// Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
+import { Spinner } from '@heroui/react'
+import { Download } from 'lucide-react'
+import { lazy, Suspense } from 'react'
+import { useTranslation } from 'react-i18next'
+import { downloadFile } from '../../lib/download'
+import type { FileNode, FocusLocation } from '../../types'
+import { codeLanguage } from './codeLanguage'
+
+// Each viewer is a separate download: someone reading a PDF should not have to wait for
+// the CAD engine.
+const CodeViewer = lazy(() => import('./CodeViewer'))
+const DxfViewer = lazy(() => import('./DxfViewer'))
+const GerberViewer = lazy(() => import('./GerberViewer'))
+const PdfViewer = lazy(() => import('./PdfViewer'))
+const XlsxViewer = lazy(() => import('./XlsxViewer'))
+
+/** Properties of {@link FileViewer}. */
+interface FileViewerProps {
+  node: FileNode
+  /** Decrypted content. It stays in memory and is never written to the disk. */
+  data: Uint8Array
+  /** Visible documents, needed to follow links between source files. */
+  nodes: FileNode[]
+  focus: FocusLocation | null
+  /** Asks the parent to open another file at a given place. */
+  onNavigate: (target: FileNode, line: number, column: number) => void
+}
+
+/** Chooses the viewer that suits the type of the document. */
+function Viewer({ node, data, nodes, focus, onNavigate }: FileViewerProps) {
+  const { t } = useTranslation()
+  // All text formats share one viewer, so they are not listed again below.
+  if (codeLanguage(node.type)) {
+    return <CodeViewer node={node} data={data} nodes={nodes} focus={focus} onNavigate={onNavigate} />
+  }
+  switch (node.type) {
+    case 'dxf': return <DxfViewer data={data} fileName={node.name} />
+    case 'pdf': return <PdfViewer data={data} fileName={node.name} />
+    case 'gerber.zip': return <GerberViewer data={data} />
+    case 'xlsx': return <XlsxViewer data={data} />
+    // Types added by a newer version of `rencrypt` can still be downloaded.
+    default: return <p className="p-10 text-center font-mono text-sm text-ink-600">{t('viewer.unsupported')}</p>
+  }
+}
+
+/** Displays a document below a bar giving its name and a download button. */
+export default function FileViewer(props: FileViewerProps) {
+  const { t } = useTranslation()
+  const { node, data } = props
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface/80 shrink-0 font-mono text-xs text-ink-600">
+        {/* The original name: the encrypted one means nothing to the reader. */}
+        <span className="truncate">{node.name}</span>
+        {/* Always offered, as some formats are better opened with dedicated software. */}
+        <button type="button" onClick={() => downloadFile(node.name, data)} className="flex items-center gap-1 hover:text-tech-red">
+          <Download className="size-3" />
+          {t('files.download')}
+        </button>
+      </div>
+      <div className="flex-1 overflow-hidden">
+        {/* Shown while the code of the viewer itself is downloaded, once per format. */}
+        <Suspense fallback={<p className="p-10 text-center font-mono text-sm"><Spinner size="sm" /> {t('viewer.loading')}</p>}>
+          {/* The key gives each document a fresh viewer, with no trace of the last one. */}
+          <Viewer key={node.path} {...props} />
+        </Suspense>
+      </div>
+    </div>
+  )
+}

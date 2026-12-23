@@ -1,0 +1,89 @@
+# Checks run on each push and pull request. Nothing is published from here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # Also for contributions from forks, which have no access to any secret.
+  pull_request:
+
+# The checks only read the code: a compromised dependency could not change it.
+permissions:
+  contents: read
+
+# A new push makes the previous run useless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Separate jobs run at the same time, and show at once which part fails.
+  rust:
+    name: Publishing tool
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rencrypt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rencrypt
+      # The fastest check comes first, to fail early.
+      - run: cargo fmt --check
+      # Warnings are refused here, so that they never pile up.
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # `--locked` refuses a lock file that was not committed with its manifest.
+      - run: cargo test --locked
+
+  web:
+    name: Web viewer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Rust tool is also needed here, to encrypt the demonstration.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rencrypt
+      # Same major version as the one given in the README.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # Install scripts of dependencies are never run: none of them is needed.
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      # Linting uses the types, so it also finds forgotten promises.
+      - run: npm run lint
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      # The browser tests need documents, which are generated rather than committed.
+      - run: sh demo/build.sh
+      # The build comes after the demonstration, whose files it copies.
+      - run: npm run build
+        working-directory: web
+      # Only Chromium: the viewers use no feature specific to one browser.
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      # Opens each format on the built site, exactly as it would be published.
+      - run: npm run test:e2e
+        working-directory: web
+      # The traces show what the browser displayed at the time of a failure.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: web/test-results
+
+  # Conventions that no compiler checks.
+  rules:
+    name: Project rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Both scripts only need Python, which the runner already has.
+      - run: python3 scripts/comment_ratio.py
+      # A GPL dependency would make the project impossible to distribute.
+      - run: python3 scripts/check_licenses.py

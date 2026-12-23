@@ -1,0 +1,108 @@
+// Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+// Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
+/** Opens each format of the demonstration, as a reader would do. */
+import { expect, test as base, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+/** Private key written by `demo/build.sh`. It only opens invented documents. */
+// Read when the file is loaded: a missing key gives a clear error before any test.
+const key = readFileSync(new URL('../../demo/private/keys/private/user001.key', import.meta.url), 'utf8')
+  .split('\n')
+  .find((line) => line.startsWith('AGE-SECRET-KEY-'))!
+
+/** Requests and errors that must make any test fail. */
+const test = base.extend<{ problems: string[] }>({
+  problems: [async ({ page, baseURL }, use) => {
+    // Collected and checked at the end, so that one run reports every problem.
+    const problems: string[] = []
+    page.on('request', (request) => {
+      // `blob:` and `data:` addresses stay inside the browser.
+      const url = request.url()
+      if (/^(https?|wss?):/.test(url) && !url.startsWith(baseURL!)) problems.push(`external request: ${url}`)
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+      // The server answers with the home page when a file is missing, like the real host.
+      // Only pages may be HTML: for a font or a worker, it means that the file is absent.
+      const isPage = response.request().resourceType() === 'document'
+      if (!isPage && response.headers()['content-type']?.includes('text/html')) problems.push(`missing: ${response.url()}`)
+    })
+    page.on('pageerror', (error) => problems.push(`error: ${error.message}`))
+    await use(problems)
+    expect(problems).toEqual([])
+  // Applied to every test, including those written later by someone in a hurry.
+  }, { auto: true }],
+})
+
+/** Signs in with the key of the demonstration. */
+async function signIn(page: Page) {
+  await page.goto('/')
+  await page.getByLabel(/key/i).fill(key)
+  await page.getByRole('button', { name: /sign in|log in|unlock|login/i }).click()
+  // The window must be gone before the next click, which it would intercept.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+/** Opens a section from the menu, then a document from the tree. */
+async function openDocument(page: Page, section: string, file: string) {
+  await signIn(page)
+  // By role and name, as a reader finds them: class names may change freely.
+  await page.getByRole('navigation').getByRole('link', { name: section }).click()
+  await page.getByRole('button', { name: file }).click()
+}
+
+test('nothing is listed without a key', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  // Section names are confidential, and could reveal what a project is about.
+  await expect(page.locator('body')).not.toContainText('Manuals')
+})
+
+test('pdf, and change of language', async ({ page }) => {
+  await openDocument(page, 'Manuals', 'guide.pdf')
+  const frame = page.locator('iframe[title="guide.pdf"]')
+  await expect(frame).toBeVisible()
+  const first = await frame.getAttribute('src')
+  // The same document must be opened again, in the other language.
+  await page.getByRole('group').getByRole('button', { name: 'FR' }).click()
+  await expect(frame).not.toHaveAttribute('src', first!)
+})
+
+test('dxf plan', async ({ page }) => {
+  await openDocument(page, 'Plans', 'flange.dxf')
+  const cad = page.frameLocator('iframe[title="flange.dxf"]')
+  // The drawing is a picture: its content cannot be read, only its presence.
+  await expect(cad.locator('canvas').first()).toBeVisible()
+  // Leaves time for the fonts, so that a missing one is caught by the checks above.
+  await page.waitForTimeout(4000)
+  // Kept for a visual check, since the test cannot tell a good drawing from a bad one.
+  await page.screenshot({ path: 'test-results/dxf.png' })
+})
+
+test('source code, and go to definition', async ({ page }) => {
+  await openDocument(page, 'Source', 'pump.cpp')
+  await page.getByText('currentSpeed').first().waitFor()
+  // Puts the cursor on the word: the editor draws whole lines, not one element per word.
+  await page.getByText('void Pump::start').click({ position: { x: 45, y: 8 } })
+  // `Pump` is defined in the other file, so the viewer must open it.
+  await page.keyboard.press('F12')
+  await expect(page.getByText('#pragma')).toBeVisible()
+  // More than one style on a line proves that the grammar was found and loaded.
+  await expect(page.locator('.view-line .mtk6, .view-line .mtk8').first()).toBeVisible()
+  await page.screenshot({ path: 'test-results/code.png' })
+})
+
+test('gerber board', async ({ page }) => {
+  await openDocument(page, 'Boards', 'demo.gerber.zip')
+  // One of the few formats drawn as vectors, hence a real element to look for.
+  await expect(page.locator('main svg[viewBox]').first()).toBeVisible()
+  await page.waitForTimeout(2000)
+  await page.screenshot({ path: 'test-results/gerber.png' })
+})
+
+test('spreadsheet', async ({ page }) => {
+  await openDocument(page, 'Boards', 'parts.xlsx')
+  // The last row proves that the whole sheet was read.
+  await expect(page.getByRole('cell', { name: 'Screw M4' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/xlsx.png' })
+})

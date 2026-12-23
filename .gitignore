@@ -1,1 +1,19 @@
+# Secrets never belong in this public repository.
 .env
+*.key
+private/
+
+# Build outputs.
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# System files.
+.DS_Store
+
+# Produced by demo/build.sh.
+web/public/encrypted/
+web/public/files.json*

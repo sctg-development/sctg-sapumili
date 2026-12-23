@@ -1,0 +1,67 @@
+{
+  "nav": {
+    "home": "Home"
+  },
+  "home": {
+    "brand": "Sapumili",
+    "title": "Project documents",
+    "tagline": "Code, plans, schematics and manuals in one place",
+    "welcome": "Browse the folders below. Encrypted files are decrypted in your browser: your key never leaves it.",
+    "sections": "Sections",
+    "sign_in": "Sign in to see the available sections."
+  },
+  "auth": {
+    "title": "Secure Access",
+    "subtitle": "Enter your credentials to access the technical files.",
+    "username_label": "Username",
+    "username_placeholder": "e.g. user042",
+    "key_label": "Private Key",
+    "key_placeholder": "AGE-SECRET-KEY-1...",
+    "login": "Sign In",
+    "logout": "Sign Out",
+    "error_required": "Private key is required.",
+    "error_format": "Invalid key format (must start with AGE-SECRET-KEY-1).",
+    "memory_note": "The key is kept in memory only. It is forgotten when you sign out or reload the page."
+  },
+  "files": {
+    "loading": "Loading files...",
+    "error_load": "Unable to load the file tree.",
+    "decrypt_loading": "Decrypting...",
+    "decrypt_error": "Decryption error. Please check your key.",
+    "download": "Download",
+    "download_zip": "Download as ZIP",
+    "no_selection": "Select a file to preview it.",
+    "select_all": "Select all",
+    "deselect_all": "Deselect all",
+    "selected": "{{count}} file(s) selected",
+    "lang_fr": "French",
+    "lang_en": "English",
+    "lang_zh": "Chinese",
+    "cache": {
+      "title": "Offline Encrypted Cache",
+      "entries": "Entries",
+      "size": "Size",
+      "hits": "Hits",
+      "misses": "Misses",
+      "clear": "Clear"
+    },
+    "retry": "Retry",
+    "resize_panel": "Resize the panel",
+    "select": "Select {{name}}",
+    "document_language": "Document language"
+  },
+  "viewer": {
+    "loading": "Loading viewer...",
+    "error": "Unable to display this file.",
+    "unsupported": "This type of file has no viewer yet. You can download it.",
+    "code": {
+      "definition": "Go to definition (published index)",
+      "implementation": "Go to implementation (published index)",
+      "go_back": "Go Back",
+      "go_forward": "Go Forward",
+      "not_found": "No definition found for ‘{{symbol}}’",
+      "pick_definition": "Definitions of ‘{{symbol}}’"
+    },
+    "truncated": "Only the first {{count}} rows are shown. Download the file to see them all."
+  }
+}

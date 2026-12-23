@@ -1,0 +1,71 @@
+{
+  "name": "sapumili-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Static viewer for public and encrypted project documents.",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sctg-development/sctg-sapumili.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "@heroui/react": "^3.2.9",
+    "@heroui/styles": "^3.2.9",
+    "@mlightcad/cad-html-plugin": "1.7.8",
+    "@mlightcad/cad-pdf-plugin": "1.7.8",
+    "@mlightcad/cad-simple-viewer": "1.7.8",
+    "@mlightcad/cad-svg-plugin": "1.7.8",
+    "@mlightcad/cad-viewer": "1.7.8",
+    "@monaco-editor/react": "^4.7.0",
+    "@sctg/tracespace-view": "^5.1.6",
+    "age-encryption": "^0.4.0",
+    "element-plus": "^2.14.10",
+    "i18next": "^27.2.16",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.96.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.4",
+    "react-router-dom": "^7.18.8",
+    "vue": "^3.5.48",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "lodash-es": "^4.18.1",
+    "dompurify": "^3.5.2"
+  }
+}

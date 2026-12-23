@@ -1,0 +1,34 @@
+// Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+// Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/layout/Layout'
+import { AuthProvider } from './context/AuthContext'
+import { LibraryProvider } from './context/LibraryContext'
+import Home from './pages/Home'
+import Section from './pages/Section'
+
+/**
+ * Root component: shared state on the outside, pages on the inside.
+ *
+ * There is a single route for all the documents. Sections come from the published
+ * folders, so adding one never requires a change in this code.
+ */
+export default function App() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <AuthProvider>
+        {/* Inside AuthProvider, because reading documents needs the key. */}
+        <LibraryProvider>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/section/:sectionId" element={<Section />} />
+              {/* An old bookmark is better served by the home page than by an error. */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Layout>
+        </LibraryProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
