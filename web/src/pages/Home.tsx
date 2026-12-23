@@ -43,9 +43,9 @@ export default function Home() {
 
       <section className="space-y-4">
         <h2 className="section-title border-b border-border/50 pb-2">{t('home.sections')}</h2>
-        {/* Names of sections are confidential too: nothing is listed before sign-in. */}
-        {!isAuthenticated && <p className="font-mono text-sm text-ink-600">{t('home.sign_in')}</p>}
-        {/* The usual cause is a key that does not match this site. */}
+        {/* Names of private sections are confidential too: only their existence is told. */}
+        {!isAuthenticated && manifest.hasPrivatePart && <p className="font-mono text-sm text-ink-600">{t('home.sign_in')}</p>}
+        {/* Network or server problem. A wrong key is reported by the sign-in window. */}
         {manifest.error && <p role="alert" className="font-mono text-sm text-tech-red">{t('files.error_load')}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Same order as in the menu, chosen in `portal.yaml`. */}

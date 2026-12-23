@@ -16,4 +16,5 @@ playwright-report/
 
 # Produced by demo/build.sh.
 web/public/encrypted/
+web/public/open/
 web/public/files.json*

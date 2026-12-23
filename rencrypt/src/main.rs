@@ -7,6 +7,7 @@
 use anyhow::Context;
 use clap::Parser;
 use rencrypt::{
+    access,
     cli::{Cli, Command},
     keys, manifest,
 };
@@ -20,7 +21,8 @@ fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Command::GenerateKeys(args) => {
-            // Existing keys are overwritten: generate them once per project.
+            // Checked here because the name comes from the command line.
+            access::check_group_name(&args.group)?;
             let dirs = args.directories();
             let generated = keys::write_key_pairs(&dirs, args.count)?;
             // Only paths and counts are printed, never the keys themselves.
@@ -36,12 +38,19 @@ fn main() -> anyhow::Result<()> {
         }
         Command::Encrypt(args) => {
             // Convert first, so that the library never sees command line types.
+            // Same conversion as above.
             let options = args.to_options(message_level);
             let summary = manifest::run_encrypt(&options).context("encryption run failed")?;
             if message_level.allows_info() {
+                // Public documents come first: it is the number to check before going online.
+                println!("public: {} document(s)", summary.public_files);
+                for (group, count) in &summary.group_files {
+                    println!("{group}: {count} document(s)");
+                }
                 println!(
-                    "processed {} source file(s), encrypted {} new file(s)",
-                    summary.discovered_files, summary.encrypted_files
+                    // Zero written files means that the site was already up to date, except for the lists.
+                    "{} file(s) written, {} old file(s) removed",
+                    summary.written_files, summary.removed_files
                 );
             }
         }
@@ -51,12 +60,17 @@ fn main() -> anyhow::Result<()> {
             let summary = manifest::run_decrypt(&options).context("decryption run failed")?;
             if message_level.allows_info() {
                 println!(
-                    "decrypted {} of {} manifest file(s)",
-                    summary.decrypted_files, summary.manifest_files
+                    // The number of groups shows whether the key opens more than expected.
+                    "restored {} public and {} encrypted document(s), {} of {} group(s)",
+                    summary.public_files,
+                    summary.decrypted_files,
+                    summary.groups.0,
+                    summary.groups.1
                 );
             }
         }
     }
 
+    // Reached only when the command succeeded: failures leave through `?`.
     Ok(())
 }

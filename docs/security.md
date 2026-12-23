@@ -2,10 +2,23 @@
 
 ## What is protected
 
-Documents, their names and the list of sections are encrypted with
-[AGE](https://age-encryption.org) (X25519) before they leave the computer of the
-publisher. The host, and anyone without a key, only sees file sizes, dates and opaque
-names.
+Every document of a group, with its name, folder and section title, is encrypted with
+[AGE](https://age-encryption.org) (X25519) before it leaves the computer of the publisher.
+Only the keys of this group open it.
+
+| Without a key, or with the key of another group | |
+|---|---|
+| Public documents, and the public texts of `portal.yaml` | visible |
+| Contents, names, folders, titles and symbols of private documents | hidden |
+| Names of the groups | hidden |
+| Number of groups, number of readers of each file, sizes, dates | **visible** |
+
+Names of encrypted files are computed from the content, the keys of the group and a secret
+kept in `keys/names.secret`. Someone who already has a document cannot check whether it is
+on the site, nor whether two groups share it.
+
+Mistakes stop the publication instead of being guessed: a document without a rule, a rule
+that matches nothing, a group without a key.
 
 In the browser:
 
@@ -17,19 +30,19 @@ In the browser:
 ## Known limits
 
 - **A key cannot be taken back.** A reader who had access may have kept the documents.
-  Publishing again with new keys only protects the new files.
-- **Every key opens everything.** Groups of readers do not exist yet.
-- **Existing files are not encrypted again** when the keys change. Delete the output
-  folder first, as explained in [Publishing](publishing.md#3-encrypt).
-- **File names are digests of the content.** Someone who already has a document can check
-  whether it is on the site.
+  Publishing again without this key protects the site from then on, not these copies.
+- **A public document cannot be taken back either.** It is removed from the site at the next
+  publication, but copies may exist, and browsers may keep it for a day.
+- **Old publications must not stay online.** Some hosts keep every previous version at its
+  own address: delete those that a former reader could open.
+- **A key belongs to one person.** Two people who share a key cannot be separated.
 - **The site must be trusted.** Whoever can change the published files could add a script
   that steals the keys typed later. Protect the account of the host.
 - **The address must not be shared.** All the sites under the same host name, such as
   `name.github.io`, can read each other's browser storage. Give a confidential site its
   own domain name.
-- **The demonstration is not protected.** Its private key, `demo/test-key.txt`, is public
-  on purpose. Never encrypt a real document for it.
+- **The demonstration is not protected.** Its private keys, `demo/test-key-*.txt`, and
+  its name secret are public on purpose. Never encrypt a real document for them.
 - **The Gerber viewer contains statistics code** from its authors. It is disabled, and
   the tests check that nothing is sent, but the code is still present. A content security
   policy is planned to block it entirely.

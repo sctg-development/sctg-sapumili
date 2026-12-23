@@ -2,13 +2,16 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 /** Opens each format of the demonstration, as a reader would do. */
 import { expect, test as base, type Page } from '@playwright/test'
+import { generateX25519Identity } from 'age-encryption'
 import { readFileSync } from 'node:fs'
 
-/** Public test key. It only opens invented documents. */
-// Read when the file is loaded: a missing key gives a clear error before any test.
-const key = readFileSync(new URL('../../demo/test-key.txt', import.meta.url), 'utf8')
+/** Reads a public test key. These keys only open invented documents. */
+const readKey = (name: string) => readFileSync(new URL(`../../demo/test-key-${name}.txt`, import.meta.url), 'utf8')
   .split('\n')
   .find((line) => line.startsWith('AGE-SECRET-KEY-'))!
+// Read when the file is loaded: a missing key gives a clear error before any test.
+const staff = readKey('staff')
+const customer = readKey('customer')
 
 /** Requests and errors that must make any test fail. */
 const test = base.extend<{ problems: string[] }>({
@@ -34,11 +37,12 @@ const test = base.extend<{ problems: string[] }>({
   }, { auto: true }],
 })
 
-/** Signs in with the key of the demonstration. */
-async function signIn(page: Page) {
+/** Signs in, by default with the key that opens everything. */
+async function signIn(page: Page, key = staff) {
   await page.goto('')
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
   await page.getByLabel('Private Key').fill(key)
-  await page.getByRole('button', { name: 'Sign In' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click()
   // The window must be gone before the next click, which it would intercept.
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
@@ -51,11 +55,61 @@ async function openDocument(page: Page, section: string, file: string) {
   await page.getByRole('button', { name: file }).click()
 }
 
-test('nothing is listed without a key', async ({ page }) => {
+/** Titles of the sections in the menu, without the home page. */
+async function sections(page: Page) {
+  const links = page.getByRole('navigation').getByRole('link')
+  // Waits for the lists, which arrive after the page.
+  await expect(links.nth(1)).toBeVisible()
+  return (await links.allTextContents()).slice(1)
+}
+
+test('without a key, only the public part exists', async ({ page }) => {
   await page.goto('')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  // Section names are confidential, and could reveal what a project is about.
-  await expect(page.locator('body')).not.toContainText('Manuals')
+  expect(await sections(page)).toEqual(['Manuals'])
+  await page.getByRole('navigation').getByRole('link', { name: 'Manuals' }).click()
+  await page.getByRole('button', { name: 'guide.pdf' }).click()
+  await expect(page.locator('iframe[title="guide.pdf"]')).toBeVisible()
+  // This folder of the same section is for the staff, and must not even be named.
+  await expect(page.locator('body')).not.toContainText('internal')
+  // A private section and one that does not exist give the same answer.
+  for (const section of ['Source', 'Nothing']) {
+    await page.goto(`section/${section}`)
+    await expect(page.getByText('This section does not exist, or needs a key.')).toBeVisible()
+  }
+})
+
+test('each key opens the documents of its group', async ({ page }) => {
+  // Two different readers, one after the other, on the same published site.
+  await signIn(page, customer)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Plans' })).toBeVisible()
+  // The order is the one of the portal file, although it comes from two lists.
+  expect(await sections(page)).toEqual(['Manuals', 'Plans', 'Electronics'])
+  await signIn(page)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Source code' })).toBeVisible()
+  // The staff is in both groups, so three lists are merged here.
+  expect(await sections(page)).toEqual(['Manuals', 'Plans', 'Electronics', 'Source code'])
+  // The private folder joins the public documents of the same section.
+  await page.getByRole('navigation').getByRole('link', { name: 'Manuals' }).click()
+  await expect(page.getByText('internal')).toBeVisible()
+  // Signing out brings the public view back.
+  await page.getByRole('button', { name: 'Sign Out' }).click()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Plans' })).toHaveCount(0)
+  expect(await sections(page)).toEqual(['Manuals'])
+})
+
+// The usual mistake of someone who has several keys.
+test('a key of another site is refused', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
+  // Valid key, created for this test: it has never opened anything.
+  await page.getByLabel('Private Key').fill(await generateX25519Identity())
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click()
+  // No server checks the key: the page finds out by itself.
+  await expect(page.getByRole('alert')).toContainText('opens nothing')
+  // Closing the window gives the public part back, without any trace of the attempt.
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await sections(page)).toEqual(['Manuals'])
 })
 
 test('pdf, and change of language', async ({ page }) => {
@@ -109,7 +163,8 @@ test('spreadsheet', async ({ page }) => {
 
 test('the demonstration opens in one click', async ({ page }) => {
   await page.goto('')
-  await page.getByRole('button', { name: 'Open the demonstration' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Open as staff' }).click()
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Source code' })).toBeVisible()
 })
 

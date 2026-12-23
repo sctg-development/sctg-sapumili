@@ -149,7 +149,8 @@ pub struct SourceFile {
     pub path: PathBuf,
     /// Path relative to the project root.
     pub relative_path: PathBuf,
-    /// SHA-256 digest of the plaintext file.
+    /// Name of the published file. SHA-256 digest of the content when files are listed,
+    /// then replaced by an opaque name for the encrypted ones.
     pub digest: String,
     /// Manifest type.
     pub kind: FileKind,
@@ -238,7 +239,7 @@ pub struct ManifestNode {
     /// Child nodes for folders.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub children: Vec<ManifestNode>,
-    /// Opaque encrypted path for files.
+    /// Location of the published file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     /// Plaintext byte size for files.
@@ -296,7 +297,8 @@ fn insert_file(root: &mut FolderBuilder, file: &SourceFile) {
         description: None,
         node_type: file.kind.as_manifest_type().to_owned(),
         children: Vec::new(),
-        path: Some(format!("encrypted/{}.age", file.digest)),
+        // Only the name here: the folder depends on who can read the file.
+        path: Some(file.digest.clone()),
         size: Some(file.size),
         lang: infer_language(&components),
         is_old: components
@@ -357,7 +359,7 @@ fn finish_folder(
 }
 
 /// Writes a path with `/` separators on every system, to keep identifiers stable.
-fn normalized_path(path: &Path) -> String {
+pub(crate) fn normalized_path(path: &Path) -> String {
     path.components()
         .map(|component| component.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()

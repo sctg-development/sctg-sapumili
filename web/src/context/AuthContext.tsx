@@ -11,6 +11,9 @@ interface AuthContextValue {
   isAuthenticated: boolean
   login: (username: string, privateKey: string) => void
   logout: () => void
+  /** True while the reader is asked for a key. */
+  isAsking: boolean
+  setAsking: (asking: boolean) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -25,8 +28,11 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
 
+  const [isAsking, setAsking] = useState(false)
+
   const login = useCallback((username: string, privateKey: string) => {
     setSession({ username: username.trim(), privateKey: privateKey.trim() })
+    setAsking(false)
   }, [])
 
   const logout = useCallback(() => {
@@ -38,8 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // A stable value avoids rendering every consumer again for nothing.
   const value = useMemo(
-    () => ({ session, isAuthenticated: session !== null, login, logout }),
-    [session, login, logout]
+    () => ({ session, isAuthenticated: session !== null, login, logout, isAsking, setAsking }),
+    [session, login, logout, isAsking]
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

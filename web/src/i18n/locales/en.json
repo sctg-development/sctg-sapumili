@@ -4,22 +4,25 @@
   },
   "home": {
     "sections": "Sections",
-    "sign_in": "Sign in to see the available sections."
+    "sign_in": "Other sections are private. Sign in to see those of your group."
   },
   "auth": {
     "title": "Secure Access",
-    "subtitle": "Enter your credentials to access the technical files.",
+    "subtitle": "Your private key opens the documents of your group. Public documents need no key.",
     "username_label": "Username",
     "username_placeholder": "e.g. user042",
     "key_label": "Private Key",
     "key_placeholder": "AGE-SECRET-KEY-1...",
-    "login": "Sign In",
+    "login": "Sign in",
     "logout": "Sign Out",
     "error_required": "Private key is required.",
     "error_format": "Invalid key format (must start with AGE-SECRET-KEY-1).",
     "memory_note": "The key is kept in memory only. It is forgotten when you sign out or reload the page.",
-    "demo_note": "Public demonstration: these documents are invented and anyone may open them with this test key.",
-    "demo_open": "Open the demonstration"
+    "demo_note": "Public demonstration: these documents are invented and anyone may open them with these test keys.",
+    "close": "Close",
+    "error_wrong_key": "This key opens nothing on this site. Check it, or ask for a new one.",
+    "demo_staff": "Open as staff: everything",
+    "demo_customer": "Open as a customer: plans and electronics"
   },
   "files": {
     "loading": "Loading files...",
@@ -46,7 +49,8 @@
     "retry": "Retry",
     "resize_panel": "Resize the panel",
     "select": "Select {{name}}",
-    "document_language": "Document language"
+    "document_language": "Document language",
+    "section_missing": "This section does not exist, or needs a key."
   },
   "viewer": {
     "loading": "Loading viewer...",

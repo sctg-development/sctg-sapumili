@@ -1,64 +1,87 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
-//! Manifest generation and encryption workflow.
+//! Publication of the documents, and its reverse for verification.
+//!
+//! The output folder is ready to be served:
+//!
+//! ```text
+//! files.json          public list, and names of the encrypted lists
+//! open/<name>.bin     public documents
+//! encrypted/<name>.age  documents and lists of the groups
+//! ```
 
 // This module orders the steps; each step itself lives in its own module.
 use crate::{
-    age_crypto::{decrypt_bytes, decrypt_file, encrypt_bytes, encrypt_file, parse_recipients},
-    code_index::{EncryptedIndexChunk, build_code_index, chunk_code_index},
-    file_tree::{ManifestNode, build_manifest_tree, discover_source_files},
+    access::{Audience, classify},
+    age_crypto::{decrypt_bytes, encrypt_bytes, is_wrong_key, parse_recipients},
+    code_index::{build_code_index, chunk_code_index},
+    file_tree::{ManifestNode, SourceFile, build_manifest_tree, discover_source_files},
     hash::sha256_reader,
     keys,
+    naming::{GroupNames, NameSecret},
     output::MessageLevel,
-    portal::{apply_sections, load_sections},
+    portal::{Section, apply_sections, check_sections, load_portal},
 };
-use anyhow::Context;
+use age::x25519::{Identity, Recipient};
+use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-/// JSON manifest written before it is encrypted with AGE.
+/// Entry point of a published site.
+const PUBLIC_LIST: &str = "files.json";
+/// Entry point written by the versions before 0.6. It is removed: it lists the names of
+/// documents for keys that may have been withdrawn since.
+const OLD_LIST: &str = "files.json.age";
+/// Folder and extension of the public documents. The extension is neutral on purpose: a
+/// published `.html` document would otherwise run as a page of the site.
+const OPEN: (&str, &str) = ("open", "bin");
+/// Folder and extension of the encrypted files.
+const ENCRYPTED: (&str, &str) = ("encrypted", "age");
+
+/// List of the documents of one audience, read by the viewer as JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Manifest {
-    /// Manifest schema version.
+    /// Version of the format. To be increased when an older viewer could misread it.
     pub version: u8,
-    /// UTC generation timestamp in RFC3339 format.
+    /// UTC generation timestamp in RFC3339 format, only displayed.
     pub generated: String,
-    /// File tree preserving original names and hierarchy.
+    /// Files of this audience only, with their original names and folders.
     pub tree: Vec<ManifestNode>,
-    /// Mapping from virtual source index names to opaque encrypted paths.
-    #[serde(
-        rename = "codeIndexes",
-        skip_serializing_if = "BTreeMap::is_empty",
-        default
-    )]
+    /// Location of each chunk of the symbol index, by virtual name.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
     pub code_indexes: BTreeMap<String, String>,
+    /// Encrypted lists, one per group. Only in the public list. Their names say nothing
+    /// about the groups: a browser finds its own by trying to open each of them.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub groups: Vec<String>,
+    /// Rank of the public sections and of those of this group, by folder name, to merge
+    /// the lists. Only in the encrypted lists. See [`draw_ranks`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
+    pub section_order: BTreeMap<String, u32>,
 }
 
 impl Manifest {
-    /// Builds a manifest with the current UTC timestamp.
-    /// The timestamp is for people: the viewer displays it but does not compare it.
+    /// Builds a list with the current UTC timestamp and without optional parts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the date of the computer cannot be written.
     pub fn new(tree: Vec<ManifestNode>) -> anyhow::Result<Self> {
-        Self::with_code_indexes(tree, BTreeMap::new())
-    }
-
-    /// Builds a manifest with encrypted code index chunk mappings.
-    pub fn with_code_indexes(
-        tree: Vec<ManifestNode>,
-        code_indexes: BTreeMap<String, String>,
-    ) -> anyhow::Result<Self> {
         Ok(Self {
-            // To be increased when an older viewer could misread the new format.
-            version: 1,
+            version: 2,
             generated: OffsetDateTime::now_utc()
                 .format(&Rfc3339)
                 .context("cannot format UTC timestamp")?,
             tree,
-            code_indexes,
+            code_indexes: BTreeMap::new(),
+            groups: Vec::new(),
+            section_order: BTreeMap::new(),
         })
     }
 }
@@ -70,27 +93,17 @@ pub struct EncryptOptions {
     pub root: PathBuf,
     /// Repeated source paths to scan.
     pub source_paths: Vec<PathBuf>,
-    /// Directory containing public AGE key files.
+    /// Directory with one folder of public keys per group.
     pub public_keys_dir: PathBuf,
-    /// Flat encrypted file destination directory.
-    pub encrypted_dir: PathBuf,
-    /// Plaintext JSON manifest path.
-    pub output_json: PathBuf,
-    /// AGE-encrypted manifest path.
-    pub output_age: PathBuf,
-    /// `portal.yaml` file describing the sections, if any.
-    pub portal: Option<PathBuf>,
-    /// Skips source file encryption.
-    pub skip_encrypt: bool,
-    /// Skips manifest generation and manifest encryption.
-    pub skip_manifest: bool,
-    /// Skips tree-sitter code index generation and encryption.
+    /// File holding the secret of the names, created when missing.
+    pub name_secret: PathBuf,
+    /// `portal.yaml` file, with the access rules and the titles of the sections.
+    pub portal: PathBuf,
+    /// Folder to publish.
+    pub output: PathBuf,
+    /// Skips the symbol index used by "go to definition".
     pub skip_indexing: bool,
-    /// Keeps plaintext `index_*.json` files in addition to encrypted chunks.
-    pub keep_plaintext_index: bool,
-    /// Keeps the plaintext JSON manifest after encryption.
-    pub keep_plaintext_manifest: bool,
-    /// Prints planned operations without writing encrypted files or manifests.
+    /// Checks everything and prints the work, without writing any file.
     pub dry_run: bool,
     /// Controls successful command output.
     pub message_level: MessageLevel,
@@ -99,22 +112,23 @@ pub struct EncryptOptions {
 /// Summary returned by an encryption run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncryptSummary {
-    /// Number of supported source files discovered.
-    /// It includes the files left untouched because they were already encrypted.
-    pub discovered_files: usize,
-    /// Number of source files encrypted in this run.
-    pub encrypted_files: usize,
+    /// Number of public documents.
+    pub public_files: usize,
+    /// Number of documents of each group.
+    pub group_files: BTreeMap<String, usize>,
+    /// Number of files written by this run. Unchanged ones are kept.
+    pub written_files: usize,
+    /// Number of files of older publications that were removed.
+    pub removed_files: usize,
 }
 
 /// Options for a decryption run.
 #[derive(Debug, Clone)]
 pub struct DecryptOptions {
-    /// Project root used to resolve manifest paths.
-    pub root: PathBuf,
     /// Directory containing private AGE key files.
     pub private_keys_dir: PathBuf,
-    /// AGE-encrypted manifest path.
-    pub input_age: PathBuf,
+    /// Published folder.
+    pub input: PathBuf,
     /// Directory where plaintext files are restored.
     pub decrypted_dir: PathBuf,
     /// Controls successful command output.
@@ -124,300 +138,432 @@ pub struct DecryptOptions {
 /// Summary returned by a decryption run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecryptSummary {
-    /// Number of files listed in the manifest.
-    /// Compared with `decrypted_files` in the summary shown to the user.
-    pub manifest_files: usize,
-    /// Number of files decrypted in this run.
+    /// Number of public files restored.
+    pub public_files: usize,
+    /// Number of files restored with the keys.
     pub decrypted_files: usize,
+    /// Number of groups that the keys open, then number of groups of the site.
+    pub groups: (usize, usize),
 }
 
-/// Runs source file encryption, manifest generation, and manifest encryption.
+/// Publishes the documents.
 ///
-/// The manifest is written last, so that a run stopped halfway leaves the previous
-/// site consistent: it never refers to a file that does not exist yet.
+/// The public list is written last, once all the files that it names exist. Files of older
+/// publications are only removed after that, so a run stopped halfway leaves a site that
+/// still works.
 ///
 /// # Errors
 ///
-/// Returns an error when there is no source path, no public key, or when a file
-/// cannot be read or written.
+/// Returns an error, before writing anything, when a document has no access rule, when a
+/// group has no key, or when a section is misspelled.
 pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     if options.source_paths.is_empty() {
-        anyhow::bail!("at least one --path value is required");
+        bail!("at least one --path value is required");
     }
 
-    // Keys are checked before the sources are read: hashing a large project only
-    // to fail on a missing key would waste minutes.
-    let public_keys = keys::load_public_keys(&options.public_keys_dir)?;
-    let recipients = parse_recipients(&public_keys)?;
+    let portal = load_portal(&options.portal)?;
     let files = discover_source_files(&options.root, &options.source_paths)?;
-    // Counted separately: an unchanged project gives zero, which is not an error.
-    let mut encrypted_files = 0;
-
-    if !options.skip_encrypt {
-        for file in &files {
-            // The name comes from the content: an unchanged file keeps its name,
-            // and the browser cache stays valid from one publication to the next.
-            let destination = options.encrypted_dir.join(format!("{}.age", file.digest));
-            // Known limitation: after a change of keys, existing files are not
-            // encrypted again. Delete the output folder to force it.
-            if destination.exists() {
-                if options.message_level.allows_all() {
-                    println!("skip existing encrypted file {}", destination.display());
-                }
-                continue;
-            }
-            // Dry runs still read the keys and the sources, to detect most problems.
-            if options.dry_run {
-                if options.message_level.allows_info() {
-                    println!(
-                        "would encrypt {} -> {}",
-                        file.relative_path.display(),
-                        destination.display()
-                    );
-                }
-                continue;
-            }
-            encrypt_file(&file.path, &destination, &recipients)?;
-            if options.message_level.allows_debug() {
-                println!(
-                    "encrypted {} -> {}",
-                    file.relative_path.display(),
-                    destination.display()
-                );
-            }
-            encrypted_files += 1;
+    let mut audiences = classify(files, &portal.access)?;
+    let public = audiences.remove(&Audience::Public).unwrap_or_default();
+    keys::check_layout(&options.public_keys_dir)?;
+    // All the keys are read before the first file is written, to fail early.
+    let mut groups = Vec::new();
+    for (audience, files) in audiences {
+        if let Audience::Group(name) = audience {
+            let keys = keys::load_public_keys(&options.public_keys_dir.join(&name))
+                .with_context(|| format!("group \"{name}\" has no reader"))?;
+            groups.push((name, parse_recipients(&keys)?, files));
         }
     }
 
-    if !options.skip_manifest {
-        let tree = build_manifest_tree(&files);
-        let tree = match &options.portal {
-            Some(portal) => apply_sections(tree, &load_sections(portal)?)?,
-            None => tree,
-        };
-        // Without an index, the viewer still shows sources, but cannot navigate.
-        let index_chunks = if options.skip_indexing {
-            Vec::new()
-        } else {
-            generate_and_encrypt_indexes(&files, options, &recipients)?
-        };
-        let code_indexes = index_chunks
-            .into_iter()
-            .map(|chunk| (chunk.virtual_name, chunk.encrypted_path))
-            // Sorted, so that two identical runs give the same manifest.
-            .collect::<BTreeMap<_, _>>();
-        let manifest = Manifest::with_code_indexes(tree, code_indexes)?;
-        let manifest_json =
-            serde_json::to_vec_pretty(&manifest).context("cannot serialize manifest")?;
+    let public_tree = build_manifest_tree(&public);
+    let group_trees: Vec<_> = groups
+        .iter()
+        .map(|(_, _, files)| build_manifest_tree(files))
+        .collect();
+    let trees = std::iter::once(&public_tree).chain(&group_trees);
+    check_sections(trees.flatten(), &portal.sections)?;
 
-        if options.dry_run {
-            if options.message_level.allows_info() {
-                println!("would write {}", options.output_json.display());
-                println!("would encrypt manifest to {}", options.output_age.display());
-            }
-        } else {
-            // The folder does not exist yet at the first publication.
-            if let Some(parent) = options.output_json.parent() {
-                fs::create_dir_all(parent)
-                    .with_context(|| format!("cannot create {}", parent.display()))?;
-            }
-            // The plaintext version exists for debugging. It lists every file name,
-            // so it is removed below unless explicitly requested.
-            fs::write(&options.output_json, &manifest_json)
-                .with_context(|| format!("cannot write {}", options.output_json.display()))?;
-
-            // Same recipients as for the files: a reader sees the names of exactly the
-            // documents that they can open.
-            let encrypted_manifest =
-                encrypt_bytes(&manifest_json, &recipients).context("cannot encrypt manifest")?;
-            if let Some(parent) = options.output_age.parent() {
-                fs::create_dir_all(parent)
-                    .with_context(|| format!("cannot create {}", parent.display()))?;
-            }
-            fs::write(&options.output_age, encrypted_manifest)
-                .with_context(|| format!("cannot write {}", options.output_age.display()))?;
-            if options.message_level.allows_debug() {
-                println!("encrypted manifest {}", options.output_age.display());
-            }
-
-            if !options.keep_plaintext_manifest {
-                fs::remove_file(&options.output_json)
-                    .with_context(|| format!("cannot remove {}", options.output_json.display()))?;
-                if options.message_level.allows_all() {
-                    println!(
-                        "removed plaintext manifest {}",
-                        options.output_json.display()
-                    );
-                }
-            }
+    let mut writer = Writer::new(options);
+    // Names of the public files are plain digests: there is nothing to hide.
+    let mut library = publish(&mut writer, public, &portal.sections, None)?;
+    let mut group_files = BTreeMap::new();
+    if !groups.is_empty() {
+        let secret = NameSecret::load_or_create(&options.name_secret, options.dry_run)?;
+        let ranks = draw_ranks(portal.sections.len())?;
+        for (group, recipients, files) in groups {
+            group_files.insert(group.clone(), files.len());
+            let names = secret.for_group(&group, &recipients);
+            let lock = Lock { names, recipients };
+            let mut list = publish(&mut writer, files, &portal.sections, Some(&lock))?;
+            list.section_order = section_order(&library, &list, &portal.sections, &ranks);
+            let json = serde_json::to_vec(&list).context("cannot serialize a group list")?;
+            library
+                .groups
+                .push(writer.write_content(&json, Some(&lock))?);
         }
     }
+    // The groups come in alphabetical order, which would hint at their names.
+    library.groups.sort();
 
+    let json = serde_json::to_vec(&library).context("cannot serialize the public list")?;
+    let public_files = count_files(&library.tree);
+    let (written_files, removed_files) = writer.finish(&json)?;
     Ok(EncryptSummary {
-        discovered_files: files.len(),
-        encrypted_files,
+        public_files,
+        group_files,
+        written_files,
+        removed_files,
     })
 }
 
-/// Builds the symbol index and writes one encrypted file per chunk.
-///
-/// Chunks are always written, even when they exist: they are few and small, so checking
-/// would bring nothing.
-fn generate_and_encrypt_indexes(
-    files: &[crate::file_tree::SourceFile],
-    options: &EncryptOptions,
-    recipients: &[age::x25519::Recipient],
-) -> anyhow::Result<Vec<EncryptedIndexChunk>> {
-    // Built from the plaintext sources, since the encrypted ones cannot be parsed.
-    // A source that cannot be read is an error: a partial index would mislead readers.
-    let index = build_code_index(files)?;
-    let chunks = chunk_code_index(index);
-    let mut encrypted_chunks = Vec::new();
-    // Next to the plaintext manifest, where the development server finds them.
-    let plaintext_index_dir = options
-        .output_json
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| options.root.clone());
-
-    for (prefix, chunk) in chunks {
-        let virtual_name = format!("index_{prefix}.json");
-        // Indented JSON costs little once encrypted and helps when debugging.
-        let json = serde_json::to_vec_pretty(&chunk)
-            .with_context(|| format!("cannot serialize {virtual_name}"))?;
-        // Named after its content, like documents: browsers keep encrypted files, and
-        // would go on using an old index if a new one had the same name.
-        let digest = sha256_reader(json.as_slice())
-            .with_context(|| format!("cannot hash code index {virtual_name}"))?;
-        let encrypted_path = format!("encrypted/{digest}.age");
-        let destination = options.encrypted_dir.join(format!("{digest}.age"));
-        let plaintext_destination = plaintext_index_dir.join(&virtual_name);
-
-        if options.dry_run {
-            if options.message_level.allows_info() {
-                println!("would encrypt code index {virtual_name} -> {encrypted_path}");
-                if options.keep_plaintext_index {
-                    println!(
-                        "would write plaintext code index {}",
-                        plaintext_destination.display()
-                    );
-                }
-            }
-        } else {
-            if options.keep_plaintext_index {
-                if let Some(parent) = plaintext_destination.parent() {
-                    fs::create_dir_all(parent)
-                        .with_context(|| format!("cannot create {}", parent.display()))?;
-                }
-                fs::write(&plaintext_destination, &json)
-                    .with_context(|| format!("cannot write {}", plaintext_destination.display()))?;
-                if options.message_level.allows_debug() {
-                    println!(
-                        "wrote plaintext code index {}",
-                        plaintext_destination.display()
-                    );
-                }
-            }
-
-            let encrypted = encrypt_bytes(&json, recipients)
-                .with_context(|| format!("cannot encrypt {virtual_name}"))?;
-            if let Some(parent) = destination.parent() {
-                fs::create_dir_all(parent)
-                    .with_context(|| format!("cannot create {}", parent.display()))?;
-            }
-            fs::write(&destination, encrypted)
-                .with_context(|| format!("cannot write {}", destination.display()))?;
-            if options.message_level.allows_debug() {
-                println!("encrypted code index {virtual_name} -> {encrypted_path}");
-            }
-        }
-
-        // Also recorded in a dry run, so that the announced manifest is complete.
-        encrypted_chunks.push(EncryptedIndexChunk {
-            virtual_name,
-            encrypted_path,
-        });
-    }
-
-    // The chunks come from a hash map, whose order changes at each run.
-    encrypted_chunks.sort_by(|left, right| left.virtual_name.cmp(&right.virtual_name));
-    Ok(encrypted_chunks)
+/// What is needed to encrypt for one group.
+struct Lock {
+    names: GroupNames,
+    recipients: Vec<Recipient>,
 }
 
-/// Decrypts the manifest and every encrypted file it references.
+/// Writes the documents and the symbol index of one audience, and returns their list.
+///
+/// Each audience is handled separately from start to end. An index common to several groups
+/// would reveal the names of functions and files that belong to the others.
+fn publish(
+    writer: &mut Writer,
+    mut files: Vec<SourceFile>,
+    sections: &[Section],
+    lock: Option<&Lock>,
+) -> anyhow::Result<Manifest> {
+    let folder = if lock.is_some() { ENCRYPTED } else { OPEN };
+    for file in &mut files {
+        // From here on, the digest is the published name. The symbol index also uses it to
+        // say in which file a symbol is.
+        if let Some(lock) = lock {
+            file.digest = lock.names.name(&file.digest);
+        }
+        writer.write_file(file, folder, lock)?;
+    }
+
+    let mut tree = build_manifest_tree(&files);
+    set_paths(&mut tree, folder);
+    let mut list = Manifest::new(apply_sections(tree, sections))?;
+    if !writer.options.skip_indexing {
+        for (prefix, chunk) in chunk_code_index(build_code_index(&files)?) {
+            let json = serde_json::to_vec(&chunk).context("cannot serialize a symbol index")?;
+            // Named after its content, like documents: browsers keep the files, and would
+            // go on using an old index if a new one had the same name.
+            let path = writer.write_content(&json, lock)?;
+            list.code_indexes
+                .insert(format!("index_{prefix}.json"), path);
+        }
+    }
+    Ok(list)
+}
+
+/// Completes the names of the files with their published folder and extension.
+fn set_paths(nodes: &mut [ManifestNode], folder: (&str, &str)) {
+    for node in nodes {
+        if let Some(name) = &node.path {
+            node.path = Some(published_path(folder, name));
+        }
+        set_paths(&mut node.children, folder);
+    }
+}
+
+/// Path of a published file, relative to the output folder.
+fn published_path((folder, extension): (&str, &str), name: &str) -> String {
+    format!("{folder}/{name}.{extension}")
+}
+
+/// Draws one rank per section, in increasing order.
+///
+/// All the groups receive the same ranks, so their lists can be merged in any combination.
+/// Counting 1, 2, 3 would show a gap where a section of another group is hidden; random
+/// numbers always have gaps.
+fn draw_ranks(count: usize) -> anyhow::Result<Vec<u32>> {
+    // A set, because two sections with the same rank would have no order.
+    let mut ranks = BTreeSet::new();
+    while ranks.len() < count {
+        ranks.insert(getrandom::u32().context("cannot get random numbers from the system")?);
+    }
+    Ok(ranks.into_iter().collect())
+}
+
+/// Order of the sections that a reader of this group can see.
+///
+/// It must not name the sections of other groups, hence the filter.
+fn section_order(
+    public: &Manifest,
+    group: &Manifest,
+    sections: &[Section],
+    ranks: &[u32],
+) -> BTreeMap<String, u32> {
+    let visible: BTreeSet<&str> = public
+        .tree
+        .iter()
+        .chain(&group.tree)
+        .filter(|node| node.node_type == "folder")
+        .map(|node| node.name.as_str())
+        .collect();
+    sections
+        .iter()
+        .zip(ranks)
+        .filter(|(section, _)| visible.contains(section.folder.as_str()))
+        .map(|(section, rank)| (section.folder.clone(), *rank))
+        .collect()
+}
+
+/// Number of documents below these nodes.
+fn count_files(nodes: &[ManifestNode]) -> usize {
+    nodes
+        .iter()
+        .map(|node| usize::from(node.path.is_some()) + count_files(&node.children))
+        .sum()
+}
+
+/// Writes the published files, and remembers them to remove all the others at the end.
+struct Writer<'a> {
+    options: &'a EncryptOptions,
+    /// Relative paths of the files of this publication.
+    used: BTreeSet<String>,
+    written: usize,
+}
+
+impl<'a> Writer<'a> {
+    /// Starts a publication. Nothing is written yet.
+    fn new(options: &'a EncryptOptions) -> Self {
+        Self {
+            options,
+            used: BTreeSet::new(),
+            written: 0,
+        }
+    }
+
+    /// Publishes a document, encrypted when there is a lock.
+    fn write_file(
+        &mut self,
+        file: &SourceFile,
+        folder: (&str, &str),
+        lock: Option<&Lock>,
+    ) -> anyhow::Result<()> {
+        let path = published_path(folder, &file.digest);
+        self.write(
+            path,
+            &file.relative_path.display().to_string(),
+            lock,
+            || fs::read(&file.path).with_context(|| format!("cannot read {}", file.path.display())),
+        )
+    }
+
+    /// Publishes a content computed by this tool, and returns its path.
+    fn write_content(&mut self, content: &[u8], lock: Option<&Lock>) -> anyhow::Result<String> {
+        let (folder, name) = match lock {
+            Some(lock) => (ENCRYPTED, lock.names.name_of(content)?),
+            None => (OPEN, sha256_reader(content).context("cannot hash content")?),
+        };
+        let path = published_path(folder, &name);
+        self.write(path.clone(), "index or list", lock, || Ok(content.to_vec()))?;
+        Ok(path)
+    }
+
+    /// Writes one file, unless it exists. The name depends on the content and on the keys,
+    /// so an existing file is always the right one.
+    fn write(
+        &mut self,
+        path: String,
+        label: &str,
+        lock: Option<&Lock>,
+        content: impl FnOnce() -> anyhow::Result<Vec<u8>>,
+    ) -> anyhow::Result<()> {
+        let level = self.options.message_level;
+        let destination = self.options.output.join(&path);
+        let known = !self.used.insert(path.clone()) || destination.exists();
+        if known {
+            if level.allows_all() {
+                println!("keep {path} ({label})");
+            }
+            return Ok(());
+        }
+        // Counted in a dry run too, to announce the amount of work.
+        self.written += 1;
+        if self.options.dry_run {
+            if level.allows_info() {
+                println!("would write {path} ({label})");
+            }
+            return Ok(());
+        }
+        // Read only now: unchanged files are never loaded.
+        let mut bytes = content()?;
+        if let Some(lock) = lock {
+            bytes = encrypt_bytes(&bytes, &lock.recipients)
+                .with_context(|| format!("cannot encrypt {label}"))?;
+        }
+        replace_file(&destination, &bytes)?;
+        if level.allows_debug() {
+            println!("wrote {path} ({label})");
+        }
+        Ok(())
+    }
+
+    /// Writes the public list, then removes what it no longer uses.
+    ///
+    /// Removing matters for the security: a document that was public yesterday, or encrypted
+    /// for a reader who left, must not stay on the site.
+    fn finish(self, library: &[u8]) -> anyhow::Result<(usize, usize)> {
+        let output = &self.options.output;
+        if !self.options.dry_run {
+            replace_file(&output.join(PUBLIC_LIST), library)?;
+        }
+        let mut unused = Vec::new();
+        for folder in [OPEN, ENCRYPTED] {
+            let directory = output.join(folder.0);
+            if !directory.is_dir() {
+                continue;
+            }
+            let entries = fs::read_dir(&directory)
+                .with_context(|| format!("cannot list {}", directory.display()))?;
+            for entry in entries {
+                let entry =
+                    entry.with_context(|| format!("cannot list {}", directory.display()))?;
+                let path = format!("{}/{}", folder.0, entry.file_name().to_string_lossy());
+                // Only names of our own form: the folder given by the user could contain
+                // something else by mistake.
+                if is_published_name(&path, folder) && !self.used.contains(&path) {
+                    unused.push(path);
+                }
+            }
+        }
+        if output.join(OLD_LIST).is_file() {
+            unused.push(OLD_LIST.to_owned());
+        }
+        for path in &unused {
+            if !self.options.dry_run {
+                fs::remove_file(output.join(path))
+                    .with_context(|| format!("cannot remove the old file {path}"))?;
+            }
+            if self.options.message_level.allows_debug() {
+                println!("remove {path}");
+            }
+        }
+        Ok((self.written, unused.len()))
+    }
+}
+
+/// Tells whether a path has the form given by [`published_path`].
+fn is_published_name(path: &str, (folder, extension): (&str, &str)) -> bool {
+    path.strip_prefix(folder)
+        .and_then(|rest| rest.strip_prefix('/'))
+        // `tmp` is left by a run stopped in the middle of a file.
+        .and_then(|rest| {
+            rest.strip_suffix(extension)
+                .or_else(|| rest.strip_suffix("tmp"))
+        })
+        .and_then(|rest| rest.strip_suffix('.'))
+        .is_some_and(|name| name.len() == 64 && name.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// Writes a file in two steps, so that it is either absent or complete.
+///
+/// An incomplete file would never be repaired, since existing files are kept.
+fn replace_file(destination: &Path, content: &[u8]) -> anyhow::Result<()> {
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    let temporary = destination.with_extension("tmp");
+    fs::write(&temporary, content)
+        .and_then(|()| fs::rename(&temporary, destination))
+        .with_context(|| format!("cannot write {}", destination.display()))
+}
+
+/// Restores the public documents and those that the given keys can open.
 ///
 /// It is the way to check a publication, or to recover documents, without a browser.
 ///
 /// # Errors
 ///
-/// Returns an error when no private key opens the manifest or one of the files.
+/// Returns an error when a file is missing or damaged, or when the site has groups and the
+/// keys open none of them.
 pub fn run_decrypt(options: &DecryptOptions) -> anyhow::Result<DecryptSummary> {
-    // Several keys may be present: any of them can open a file.
-    let identities = keys::load_private_identities(&options.private_keys_dir)?;
-    let encrypted_manifest = fs::read(&options.input_age)
-        .with_context(|| format!("cannot read {}", options.input_age.display()))?;
-    let manifest_json =
-        decrypt_bytes(&encrypted_manifest, &identities).context("cannot decrypt manifest")?;
-    let manifest: Manifest =
-        serde_json::from_slice(&manifest_json).context("cannot parse decrypted manifest JSON")?;
-    let files = manifest_files(&manifest.tree);
-    let mut decrypted_files = 0;
+    let read = |path: &str| {
+        let path = options.input.join(path);
+        fs::read(&path).with_context(|| format!("cannot read {}", path.display()))
+    };
+    let library: Manifest =
+        serde_json::from_slice(&read(PUBLIC_LIST)?).context("cannot parse the public list")?;
+    let public_files = restore(&library.tree, options, None)?;
 
-    // Files are restored one by one, which keeps memory use low for large projects.
-    for manifest_file in &files {
-        // Manifest paths are relative to the project root, not to the manifest.
-        let encrypted_path = resolve_under(&options.root, &manifest_file.encrypted_path);
-        let decrypted_path = options.decrypted_dir.join(&manifest_file.plaintext_path);
-        // Stop at the first failure: a missing document must not go unnoticed.
-        decrypt_file(&encrypted_path, &decrypted_path, &identities)?;
-        decrypted_files += 1;
-
-        if options.message_level.allows_debug() {
-            println!(
-                "decrypted {} -> {}",
-                encrypted_path.display(),
-                decrypted_path.display()
-            );
+    let (mut opened, mut decrypted_files) = (0, 0);
+    if !library.groups.is_empty() {
+        let identities = keys::load_private_identities(&options.private_keys_dir)?;
+        for path in &library.groups {
+            let json = match decrypt_bytes(&read(path)?, &identities) {
+                Ok(json) => json,
+                // Expected: the site does not say which list belongs to which key.
+                Err(error) if is_wrong_key(&error) => continue,
+                Err(error) => return Err(error).context(format!("cannot decrypt {path}")),
+            };
+            let list: Manifest =
+                serde_json::from_slice(&json).context("cannot parse a group list")?;
+            decrypted_files += restore(&list.tree, options, Some(&identities))?;
+            opened += 1;
+        }
+        if opened == 0 {
+            bail!("these keys open none of the groups of this site");
         }
     }
-
     Ok(DecryptSummary {
-        manifest_files: files.len(),
+        public_files,
         decrypted_files,
+        groups: (opened, library.groups.len()),
     })
 }
 
-/// File to restore: where its encrypted copy is, and where it was originally.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ManifestFile {
-    /// Relative to the output folder, with the original folders and name.
-    plaintext_path: PathBuf,
-    /// As written in the manifest, therefore relative to the project root.
-    encrypted_path: PathBuf,
-}
-
-/// Lists all the files of a manifest tree.
-fn manifest_files(nodes: &[ManifestNode]) -> Vec<ManifestFile> {
-    let mut files = Vec::new();
-    collect_manifest_files(nodes, PathBuf::new(), &mut files);
-    files
-}
-
-/// Recursive part of [`manifest_files`]. `prefix` is the path of the parent folder.
-fn collect_manifest_files(nodes: &[ManifestNode], prefix: PathBuf, files: &mut Vec<ManifestFile>) {
-    for node in nodes {
-        // An empty prefix, at the top level, leaves the name unchanged.
-        let plaintext_path = prefix.join(&node.name);
-        // Any other type is a file, including types added by newer versions.
-        if node.node_type == "folder" {
-            collect_manifest_files(&node.children, plaintext_path, files);
-        } else if let Some(encrypted_path) = &node.path {
-            files.push(ManifestFile {
-                plaintext_path,
-                encrypted_path: PathBuf::from(encrypted_path),
-            });
+/// Restores all the files of a tree and returns their number.
+fn restore(
+    nodes: &[ManifestNode],
+    options: &DecryptOptions,
+    identities: Option<&[Identity]>,
+) -> anyhow::Result<usize> {
+    let files = manifest_files(nodes);
+    for (original, published) in &files {
+        // The list comes from a web server. A name such as `../x` must not write elsewhere.
+        if !original
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        {
+            bail!("unsafe file name in the list: {}", original.display());
+        }
+        let source = options.input.join(published);
+        let mut bytes =
+            fs::read(&source).with_context(|| format!("cannot read {}", source.display()))?;
+        if let Some(identities) = identities {
+            bytes = decrypt_bytes(&bytes, identities)
+                .with_context(|| format!("cannot decrypt {}", source.display()))?;
+        }
+        replace_file(&options.decrypted_dir.join(original), &bytes)?;
+        if options.message_level.allows_debug() {
+            println!("restored {}", original.display());
         }
     }
+    Ok(files.len())
+}
+
+/// Lists the files of a tree: original path, then published path.
+fn manifest_files(nodes: &[ManifestNode]) -> Vec<(PathBuf, String)> {
+    let mut files = Vec::new();
+    for node in nodes {
+        // Any type other than a folder has a path, including types of newer versions.
+        if let Some(path) = &node.path {
+            files.push((PathBuf::from(&node.name), path.clone()));
+        }
+        let children = manifest_files(&node.children);
+        files.extend(
+            children
+                .into_iter()
+                .map(|(child, path)| (Path::new(&node.name).join(child), path)),
+        );
+    }
+    files
 }
 
 /// Resolves a path relative to a root unless it is already absolute.
@@ -430,88 +576,46 @@ fn collect_manifest_files(nodes: &[ManifestNode], prefix: PathBuf, files: &mut V
 /// assert!(path.ends_with("project/manuals"));
 /// ```
 pub fn resolve_under(root: &Path, path: impl AsRef<Path>) -> PathBuf {
-    let path = path.as_ref();
-    // An absolute path is a deliberate choice of the caller: respect it.
-    if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        root.join(path)
-    }
+    // `join` keeps an absolute path as it is: it is a deliberate choice of the caller.
+    root.join(path)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Manifest, manifest_files, resolve_under};
-    use crate::file_tree::ManifestNode;
-    use std::{collections::BTreeMap, path::Path};
+    use super::{ENCRYPTED, Manifest, is_published_name, resolve_under};
+    use std::path::Path;
 
     /// The viewer relies on this number: changing it must be a deliberate act.
     #[test]
-    fn manifest_uses_version_one() {
+    fn manifest_uses_version_two() {
         let manifest = Manifest::new(Vec::new()).unwrap();
-
-        assert_eq!(manifest.version, 1);
+        assert_eq!(manifest.version, 2);
         assert!(manifest.generated.contains('T'));
     }
 
     /// Relative options are relative to the project, not to the current folder.
     #[test]
     fn resolves_relative_paths_under_root() {
-        assert_eq!(
-            resolve_under(Path::new("/tmp/root"), "manuals"),
-            Path::new("/tmp/root/manuals")
-        );
+        let root = Path::new("/tmp/root");
+        assert_eq!(resolve_under(root, "a"), Path::new("/tmp/root/a"));
+        assert_eq!(resolve_under(root, "/b"), Path::new("/b"));
     }
 
-    /// The original path must be rebuilt from the folder names.
+    /// Files are removed according to this function: it must not accept anything else.
     #[test]
-    fn extracts_files_from_manifest_tree() {
-        // Only the name, the type and the path matter for this test.
-        let file = ManifestNode {
-            title: None,
-            description: None,
-            id: "manuals_guide-pdf".to_owned(),
-            name: "guide.pdf".to_owned(),
-            node_type: "pdf".to_owned(),
-            children: Vec::new(),
-            path: Some("encrypted/abc.age".to_owned()),
-            size: Some(6),
-            lang: None,
-            is_old: None,
-        };
-        let tree = vec![ManifestNode {
-            title: None,
-            description: None,
-            id: "manuals".to_owned(),
-            name: "manuals".to_owned(),
-            node_type: "folder".to_owned(),
-            children: vec![file],
-            path: None,
-            size: None,
-            lang: None,
-            is_old: None,
-        }];
-
-        let files = manifest_files(&tree);
-
-        assert_eq!(files.len(), 1);
-        assert_eq!(files[0].plaintext_path, Path::new("manuals/guide.pdf"));
-        assert_eq!(files[0].encrypted_path, Path::new("encrypted/abc.age"));
-    }
-
-    /// The key is in camel case in JSON, as the TypeScript code expects.
-    #[test]
-    fn serializes_code_index_mapping_when_present() {
-        let mut code_indexes = BTreeMap::new();
-        code_indexes.insert(
-            "index_ca.json".to_owned(),
-            "encrypted/opaque.age".to_owned(),
-        );
-        let manifest = Manifest::with_code_indexes(Vec::new(), code_indexes).unwrap();
-
-        let json = serde_json::to_string(&manifest).unwrap();
-
-        assert!(json.contains("codeIndexes"));
-        assert!(json.contains("index_ca.json"));
+    fn recognizes_only_its_own_files() {
+        let name = "a1".repeat(32);
+        assert!(is_published_name(
+            &format!("encrypted/{name}.age"),
+            ENCRYPTED
+        ));
+        for path in [
+            format!("encrypted/{name}.key"),
+            format!("encrypted/{name}age"),
+            "encrypted/thesis.age".to_owned(),
+            format!("open/{name}.age"),
+        ] {
+            assert!(!is_published_name(&path, ENCRYPTED), "{path}");
+        }
     }
 }

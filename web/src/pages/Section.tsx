@@ -1,9 +1,11 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
+import { Button } from '@heroui/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import DocumentBrowser from '../components/files/DocumentBrowser'
+import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../context/LibraryContext'
 import { toLanguage } from '../i18n'
 import { nodeTitle } from '../lib/portal'
@@ -15,6 +17,8 @@ export default function Section() {
   const { sectionId } = useParams()
   const { t, i18n } = useTranslation()
   const { manifest } = useLibrary()
+  // Only used when the section cannot be shown.
+  const { isAuthenticated, setAsking } = useAuth()
   // `null` means "same as the interface", until the reader chooses otherwise.
   const [chosen, setChosen] = useState<Language | null>(null)
 
@@ -26,6 +30,19 @@ export default function Section() {
   const language = languages.includes(wanted) ? wanted : languages[0] ?? null
   // Memoized because the browser below reacts to a change of this array.
   const nodes = useMemo(() => (section ? sectionNodes(section, language) : []), [section, language])
+
+  // A bookmark or a shared link can lead here without a key.
+  if (!section && !manifest.loading) {
+    return (
+      // The same text whether the section is private or does not exist: saying which one
+      // would reveal the names of the private sections.
+      <div className="flex flex-col items-center gap-4 py-24 px-6 text-center">
+        <p>{t('files.section_missing')}</p>
+        {/* Useless for someone who already gave a key. */}
+        {!isAuthenticated && manifest.hasPrivatePart && <Button onPress={() => setAsking(true)}>{t('auth.login')}</Button>}
+      </div>
+    )
+  }
 
   return (
     // The height is fixed so that the tree and the document scroll separately.

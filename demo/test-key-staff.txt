@@ -1,4 +1,4 @@
-# PUBLIC TEST KEY - it protects nothing.
+# PUBLIC TEST KEY OF THE STAFF - it protects nothing.
 #
 # Everyone may read the demonstration with this key. It is published on purpose and only
 # opens invented documents. Never encrypt anything real for it: use

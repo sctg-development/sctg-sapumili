@@ -1,145 +1,200 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
-//! End-to-end tests of the command line.
+//! End-to-end tests of the access to documents, on real published files.
 //!
-//! Each test runs the compiled binary in its own temporary folder, as a publication
-//! script would. The documents are invented: only the bytes matter here.
-use assert_cmd::{Command, assert::Assert};
+//! The documents are invented: only the bytes matter here.
+mod common;
+
+use common::Project;
 use predicates::prelude::*;
 use std::fs;
 
-/// Runs the tool with the given arguments.
-///
-/// `cargo_bin` finds the binary built for this test run, not an installed one.
-fn rencrypt(args: &[&str]) -> Assert {
-    Command::cargo_bin("rencrypt").unwrap().args(args).assert()
+/// Manual for everyone, an internal page for the staff and a plan for the customers.
+fn garden() -> Project {
+    Project::new(
+        &[
+            ("Manuals/guide.pdf", "public guide"),
+            ("Manuals/internal/repair.pdf", "staff only"),
+            ("Plans/secret-pump.dxf", "customer plan"),
+            ("Source/pump.rs", "pub fn hidden_function() {}\n"),
+        ],
+        "{ Manuals: public, Manuals/internal: staff, Plans: customers, Source: staff }",
+        &["staff", "customers"],
+    )
 }
 
-/// Both halves of each pair must be written, with predictable names, because the
-/// other commands look for them by folder and extension.
 #[test]
-fn generate_keys_command_writes_public_and_private_files() {
-    let temp = tempfile::tempdir().unwrap();
-
-    rencrypt(&[
-        "-v",
-        "generate-keys",
-        "--keys",
-        temp.path().join("keys").to_str().unwrap(),
-        "--count",
-        "2",
-    ])
-    .success()
-    // The summary only appears with `-v`; the exact wording may change after it.
-    .stdout(predicate::str::contains("generated 2 AGE key pair"));
-
-    // Numbering starts at 1, padded to three digits.
-    assert!(temp.path().join("keys/private/user001.key").exists());
-    assert!(temp.path().join("keys/public/user001.pub").exists());
-    assert!(temp.path().join("keys/private/user002.key").exists());
-    assert!(temp.path().join("keys/public/user002.pub").exists());
+fn generate_keys_writes_one_folder_per_group() {
+    // No document is needed: only the keys are looked at.
+    let project = Project::new(&[], "{}", &["staff"]);
+    // Both halves of the pair: the private one belongs to the reader.
+    for file in ["private/staff/user001.key", "public/staff/user001.pub"] {
+        // The names are predictable, as the publisher sends these files by hand.
+        assert!(project.root().join("keys").join(file).exists(), "{file}");
+    }
+    // Readers already have the first key: replacing it would lock them out.
+    project
+        .run(&["generate-keys", "--group=staff"])
+        .failure()
+        .stderr(predicate::str::contains("already exists"));
 }
 
-/// The output must reveal nothing: one flat folder, and no plaintext manifest.
-///
-/// This is the main promise of the tool, so it is checked on real files and not only
-/// in unit tests.
+/// The main promise of the tool: without a key, nothing private can be read or guessed.
 #[test]
-fn encrypt_command_writes_flat_encrypted_files_and_manifest_age() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    fs::create_dir_all(root.join("manuals/en")).unwrap();
-    // Not a real PDF: the tool chooses the type from the extension and never
-    // looks inside.
-    fs::write(root.join("manuals/en/guide.pdf"), b"guide").unwrap();
+fn a_visitor_only_sees_the_public_part() {
+    let project = garden();
+    project.publish().success();
 
-    rencrypt(&[
-        "generate-keys",
-        "--keys",
-        root.join("keys").to_str().unwrap(),
-        "--count",
-        "1",
-    ])
-    .success();
-
-    rencrypt(&[
-        "-v",
-        "encrypt",
-        // The root is always given: tests run in parallel and must not depend on the
-        // current folder of the process.
-        "--root",
-        root.to_str().unwrap(),
-        "--path",
-        "manuals",
-        "--keys",
-        "keys",
-    ])
-    .success()
-    // The count proves that the source folder was really scanned.
-    .stdout(predicate::str::contains("processed 1 source file"));
-
-    // One source file gives exactly one encrypted file: anything more would be a
-    // leftover that nobody can explain later.
-    let encrypted_entries = fs::read_dir(root.join("encrypted"))
-        .unwrap()
-        .collect::<Result<Vec<_>, _>>()
-        .unwrap();
-    assert_eq!(encrypted_entries.len(), 1);
-    assert!(root.join("public/files.json.age").exists());
-    // The plaintext manifest would publish every file name.
-    assert!(!root.join("public/files.json").exists());
+    // Read like an indiscreet visitor: every file, whether the site refers to it or not.
+    let visible = project.visible_text();
+    assert!(visible.contains("public guide"));
+    // Contents, names of files and folders, groups and symbols of the source code.
+    for private in [
+        "staff only",
+        "customer plan",
+        "repair",
+        "internal",
+        "secret-pump",
+        "Plans",
+        "Source",
+        "customers",
+        "hidden_function",
+    ] {
+        assert!(!visible.contains(private), "{private} is visible");
+    }
 }
 
-/// Full round trip: the original names and folders must come back.
+/// Another group is treated like a visitor, whatever the way used to look.
 #[test]
-fn decrypt_command_restores_manifest_files() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    // A subfolder is needed: a flat project would not prove that folders are restored.
-    fs::create_dir_all(root.join("manuals/en")).unwrap();
-    fs::write(root.join("manuals/en/guide.pdf"), b"guide").unwrap();
+fn a_group_cannot_read_another_one() {
+    let project = garden();
+    project.publish().success();
 
-    rencrypt(&[
-        "generate-keys",
-        "--keys",
-        root.join("keys").to_str().unwrap(),
-        "--count",
-        "1",
-    ])
-    .success()
-    // Without `-v`, success is silent, as expected in a script.
-    .stdout(predicate::str::is_empty());
+    let lists = project.group_lists("customers");
+    // The two lists of the site exist, but only one opens.
+    assert_eq!(lists.len(), 1);
+    // As text, to find a name wherever it could be.
+    let json = serde_json::to_string(&lists).unwrap();
+    // Proves that the list is really readable, before looking for what it must not hold.
+    assert!(json.contains("secret-pump.dxf"));
+    for private in ["repair", "internal", "Source", "staff"] {
+        assert!(!json.contains(private), "{private} is visible");
+    }
+    // Trying every file, and not only those of the list: customers open their list and
+    // their plan, nothing else.
+    let opened = project
+        .published()
+        .iter()
+        // Public files open without a key, so they would prove nothing.
+        .filter(|path| path.starts_with("encrypted/"))
+        .filter(|path| project.open(path, "customers").is_some())
+        .count();
+    assert_eq!(opened, 2);
+}
 
-    rencrypt(&[
-        "encrypt",
-        "--root",
-        root.to_str().unwrap(),
-        "--path",
-        "manuals",
-        "--keys",
-        "keys",
-    ])
-    .success()
-    .stdout(predicate::str::is_empty());
-
-    rencrypt(&[
-        "-v",
-        "decrypt",
-        "--root",
-        root.to_str().unwrap(),
-        "--keys",
-        "keys",
-        // Another folder than the source, otherwise the test would read the original.
-        "--decrypted-dir",
-        "plain",
-    ])
-    .success()
-    // Both numbers must match, otherwise a file listed in the manifest is lost.
-    .stdout(predicate::str::contains("decrypted 1 of 1 manifest file"));
-
-    // Compare the content, and not only the presence of the file.
+/// Full round trip: the original names and folders must come back, and no more.
+#[test]
+fn decrypt_restores_what_a_key_can_open() {
+    let project = garden();
+    project.publish().success();
+    project
+        .restore("staff")
+        .success()
+        .stdout(predicate::str::contains(
+            "restored 1 public and 2 encrypted document(s), 1 of 2 group(s)",
+        ));
+    // The first number would be 0 if public files needed a key.
+    let plain = project.root().join("plain/Manuals");
+    // The two parts of the folder are gathered again.
+    assert_eq!(fs::read(plain.join("guide.pdf")).unwrap(), b"public guide");
     assert_eq!(
-        fs::read(root.join("plain/manuals/en/guide.pdf")).unwrap(),
-        b"guide"
+        fs::read(plain.join("internal/repair.pdf")).unwrap(),
+        b"staff only"
     );
+    // Documents of the customers are left out, without any error.
+    assert!(!project.root().join("plain/Plans").exists());
+}
+
+/// A new reader must be able to open everything, and a former one nothing.
+#[test]
+fn a_change_of_keys_encrypts_the_group_again() {
+    let project = garden();
+    project.publish().success();
+    // Names only: they depend on the content and on the keys.
+    let before = project.published();
+
+    // Same documents, but the only key of the staff is replaced by a new one.
+    for file in ["private/staff/user001.key", "public/staff/user001.pub"] {
+        let path = project.root().join("keys").join(file);
+        // Renamed keys are ignored, as if they were deleted.
+        fs::rename(&path, path.with_extension("old")).unwrap();
+    }
+    project.run(&["generate-keys", "--group=staff"]).success();
+    project.publish().success();
+
+    let after = project.published();
+    // Kept: the two public files, and the plan of the customers. Lists hold the date of
+    // the publication, so they always change.
+    let kept: Vec<_> = before
+        .intersection(&after)
+        .filter(|path| path.starts_with("encrypted/"))
+        .collect();
+    // One file only: the plan. More would mean that old files of the staff remain.
+    assert_eq!(kept.len(), 1);
+    assert!(project.open(kept[0], "customers").is_some());
+    // Same number of files: those of the former key are really gone.
+    assert_eq!(before.len(), after.len());
+    // And the new key really opens the new files.
+    project.restore("staff").success();
+}
+
+/// A document that becomes private must disappear from the public part.
+#[test]
+fn a_document_that_becomes_private_is_withdrawn() {
+    let project = garden();
+    project.publish().success();
+    project.write(
+        "portal.yaml",
+        "access: { Manuals: staff, Plans: customers, Source: staff }",
+    );
+    // Files that the tool did not write must survive the cleaning.
+    // Next to the lists, where the web site keeps its own files.
+    project.write("public/logo.svg", "logo");
+    // Even in a folder of the tool.
+    project.write("public/encrypted/readme.txt", "mine");
+    project.publish().success();
+
+    // Not only absent from the list: the file itself must be gone.
+    assert!(!project.visible_text().contains("public guide"));
+    assert!(project.root().join("public/logo.svg").exists());
+    assert!(project.root().join("public/encrypted/readme.txt").exists());
+}
+
+/// Each mistake must stop the tool before it writes anything.
+#[test]
+fn mistakes_publish_nothing() {
+    for (access, message) in [
+        // `Plans` and `Source` are forgotten.
+        ("{ Manuals: public }", "Plans/secret-pump.dxf"),
+        // No key was created for this group.
+        (
+            "{ Manuals: public, Plans: partners, Source: staff }",
+            "group \"partners\" has no reader",
+        ),
+        // The restriction is misspelled, so the page would be public.
+        (
+            "{ Manuals: public, Manuals/Internl: staff, Plans: staff, Source: staff }",
+            "Manuals/Internl",
+        ),
+    ] {
+        let project = garden();
+        project.write("portal.yaml", &format!("access: {access}"));
+        project
+            .publish()
+            .failure()
+            // The message must name the culprit, or the author could not correct it.
+            .stderr(predicate::str::contains(message));
+        // Not even a folder: the checks come before the first writing.
+        assert!(!project.root().join("public").exists(), "{access}");
+    }
 }

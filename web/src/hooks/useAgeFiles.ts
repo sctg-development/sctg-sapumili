@@ -11,6 +11,9 @@ const EMPTY_STATS: EncryptedCacheStats = {
   entries: 0, sizeBytes: 0, limitBytes: 0,
 }
 
+/** Folder of the documents that need no key, as named by `rencrypt`. */
+const OPEN_FOLDER = 'open/'
+
 /** Figures and actions shown in the cache panel. */
 export interface CacheControl extends EncryptedCacheStats {
   enabled: boolean
@@ -21,7 +24,7 @@ export interface CacheControl extends EncryptedCacheStats {
   refresh: () => Promise<void>
 }
 
-/** Access to the encrypted files of the site. */
+/** Access to the files of the site, public or encrypted. */
 export interface AgeFiles {
   /** Returns the original bytes of a file. Rejects when it cannot be read. */
   read: (path: string) => Promise<Uint8Array>
@@ -29,7 +32,9 @@ export interface AgeFiles {
 }
 
 /**
- * Reads encrypted files through two caches.
+ * Reads the files of the site through two caches.
+ *
+ * Public files are simply downloaded: the browser already keeps them.
  *
  * Decrypted files are only kept in memory, and dropped when the key changes. Encrypted
  * files can be kept on disk (IndexedDB) to make the next visits faster: without the
@@ -85,10 +90,12 @@ export function useAgeFiles(privateKey: string | null): AgeFiles {
   }, [enabled, refresh])
 
   const read = useCallback((path: string): Promise<Uint8Array> => {
-    if (privateKey === null) return Promise.reject(new Error('Not signed in'))
     const known = memory.current.get(path)
     if (known) return known
-    const pending = load(path, privateKey)
+    let pending: Promise<Uint8Array>
+    if (path.startsWith(OPEN_FOLDER)) pending = fetchBytes(path)
+    else if (privateKey === null) return Promise.reject(new Error('Not signed in'))
+    else pending = load(path, privateKey)
     memory.current.set(path, pending)
     // Forget failures, so that the reader can try again after a network problem.
     pending.catch(() => memory.current.delete(path))

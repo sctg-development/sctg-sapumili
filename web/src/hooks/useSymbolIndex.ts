@@ -19,18 +19,21 @@ export function useSymbolIndex(): (symbol: string) => Promise<SymbolLocation[]> 
   const parsed = useRef(new Map<string, CodeIndexChunk>())
 
   return useCallback(async (symbol: string) => {
-    const path = chunkPaths?.[`index_${symbolPrefix(symbol)}.json`]
-    // No chunk means that no definition starts with these letters.
-    if (!path) return []
-    try {
-      let chunk = parsed.current.get(path)
-      if (!chunk) {
-        chunk = JSON.parse(new TextDecoder().decode(await read(path))) as CodeIndexChunk
-        parsed.current.set(path, chunk)
+    // No chunk means that no definition starts with these letters. Several chunks mean that
+    // the sources belong to several groups, all open to this reader.
+    const paths = chunkPaths?.[`index_${symbolPrefix(symbol)}.json`] ?? []
+    const found = await Promise.all(paths.map(async (path) => {
+      try {
+        let chunk = parsed.current.get(path)
+        if (!chunk) {
+          chunk = JSON.parse(new TextDecoder().decode(await read(path))) as CodeIndexChunk
+          parsed.current.set(path, chunk)
+        }
+        return findSymbol(chunk, symbol)
+      } catch {
+        return []
       }
-      return findSymbol(chunk, symbol)
-    } catch {
-      return []
-    }
+    }))
+    return found.flat()
   }, [chunkPaths, read])
 }

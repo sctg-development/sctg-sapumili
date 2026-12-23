@@ -13,13 +13,13 @@ import { localize, nodeTitle } from '../../lib/portal'
 /** Navigation bar: sections of the site, interface language and sign-out. */
 export default function AppNavbar() {
   const { t, i18n } = useTranslation()
-  const { session, logout } = useAuth()
+  const { session, logout, setAsking } = useAuth()
   const { manifest } = useLibrary()
   const navigate = useNavigate()
   // The browser may announce `fr-CA`, while our texts are only sorted by language.
   const current = toLanguage(i18n.language)
 
-  // The menu follows the published folders: it is empty before sign-in.
+  // The menu follows the published folders: before sign-in, only the public ones.
   const links = [
     { to: '/', label: t('nav.home') },
     ...(manifest.tree?.tree ?? [])
@@ -76,7 +76,10 @@ export default function AppNavbar() {
             </button>
           ))}
         </div>
-        {/* Without a session, the sign-in window covers the page anyway. */}
+        {/* A site without private part needs no key, so it does not mention any. */}
+        {!session && manifest.hasPrivatePart && (
+          <Button variant="outline" size="sm" onPress={() => setAsking(true)}>{t('auth.login')}</Button>
+        )}
         {/* Discreet, as signing out forgets the key and closes every document. */}
         {session && (
           <Button variant="ghost" size="sm" onPress={handleLogout} aria-label={t('auth.logout')}>

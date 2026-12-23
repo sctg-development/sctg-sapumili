@@ -30,37 +30,69 @@ Run `rencrypt encrypt --help` for the options, and see
 [`demo/build.sh`](../demo/build.sh) for a complete example. Files of other formats are
 not published. DWG plans must first be converted to DXF.
 
-## 2. Create the keys
+## 2. Choose who reads what
 
-```sh
-rencrypt generate-keys --keys keys --count 3
+Each document is either public or for one group of readers. Write it in the `access` part of
+the [`portal.yaml`](presentation.md) file of the project:
+
+```yaml
+access:
+  Manuals: public
+  Manuals/internal: staff
+  Plans: customers
 ```
 
-This writes three pairs. Give each reader one private key (`keys/private/*.key`), by a
-safe channel. Keep the `keys` folder out of Git. The command replaces existing keys, so
-run it only once per project.
+- A rule applies to a folder and everything below, or to a single file. The closest one wins.
+- `public` means everyone, without a key. Any other word is the name of a group: small
+  letters, digits, `-` and `_`.
+- **A document without a rule stops the publication**, and so does a rule that matches no
+  document. Nothing is written in these cases.
 
-## 3. Encrypt
+## 3. Create the keys
 
 ```sh
-rencrypt encrypt --root "$PWD/documents" --path . --keys "$PWD/keys" \
-  --encrypted-dir "$PWD/web/public/encrypted" \
-  --output-json "$PWD/files.json" --output-age "$PWD/web/public/files.json.age"
+rencrypt generate-keys --keys keys --group staff --count 3
+rencrypt generate-keys --keys keys --group customers
 ```
 
-Add `--portal "$PWD/portal/portal.yaml"` to give titles to the sections, as explained in
-[Presenting a project](presentation.md).
+```text
+keys/
+├── names.secret            created at the first publication
+├── private/staff/*.key     one file to give to each reader, by a safe channel
+└── public/staff/*.pub      readers of the group
+```
+
+Keep the `keys` folder out of Git, and make a backup of it. An existing key is never
+replaced.
+
+- **Someone in two groups:** copy their `.pub` file to the folder of the other group. A
+  single key then opens both.
+- **New reader:** add their `.pub` file, then publish again.
+- **Reader who leaves:** delete their `.pub` file, then publish again. The group is encrypted
+  again under new names, and the old files are removed from the output folder. Read the
+  [limits](security.md#known-limits).
+
+## 4. Encrypt
+
+```sh
+rencrypt -v encrypt --root "$PWD/documents" --path . --keys "$PWD/keys" \
+  --portal "$PWD/portal/portal.yaml" --output "$PWD/web/public"
+```
 
 Relative paths start from `--root`, hence the full paths. The root must be the folder that
 contains the sections, otherwise the site shows a single section with everything in it.
 
-Each file can be opened by every key present in `keys/public`.
+With `-v`, the command prints the number of documents of each group: read it before going
+further. Add `--dry-run` to see everything that would be published without writing.
 
-**After adding or removing a key, delete `web/public/encrypted` first.** Files that
-already exist are not encrypted again, so a new reader could not open them and a removed
-reader still could.
+To check the result, restore what one reader can open:
 
-## 4. Build and host
+```sh
+rencrypt -v decrypt --input web/public --keys-private keys/private/customers \
+  --decrypted-dir /tmp/check
+```
+
+## 5. Build and host
 
 ```sh
 cd web && npm ci --ignore-scripts && npm run build
@@ -69,9 +101,9 @@ cd web && npm ci --ignore-scripts && npm run build
 If the site is in a sub-folder of its host, give it with slashes at both ends:
 `BASE_PATH=/documents/ npm run build`.
 
-Never use `npm run build:demo` for a real site: it publishes a private key.
+Never use `npm run build:demo` for a real site: it publishes private keys.
 
-Publish the `web/dist` folder on any static host. The host must answer unknown addresses
+Publish the whole `web/dist` folder, replacing the previous one, on any static host. The host must answer unknown addresses
 with `index.html`; Cloudflare Pages does it by default and also reads the
 [`_headers`](../web/public/_headers) file. On GitHub Pages,
 copy `index.html` to `404.html`, as done in [`ci.yml`](../.github/workflows/ci.yml).

@@ -4,11 +4,11 @@
   },
   "home": {
     "sections": "栏目",
-    "sign_in": "请登录以查看可用栏目。"
+    "sign_in": "其他栏目为私有。请登录以查看您所在组的栏目。"
   },
   "auth": {
     "title": "安全访问",
-    "subtitle": "输入您的凭据以访问技术文件。",
+    "subtitle": "您的私钥可打开您所在组的文件。公开文件无需密钥。",
     "username_label": "用户名",
     "username_placeholder": "例如:user042",
     "key_label": "私钥",
@@ -18,8 +18,11 @@
     "error_required": "私钥为必填项。",
     "error_format": "密钥格式无效（必须以 AGE-SECRET-KEY-1 开头）。",
     "memory_note": "密钥仅保存在内存中，退出登录或刷新页面后即被清除。",
-    "demo_note": "公开演示：这些文件均为虚构，任何人都可以使用此测试密钥打开。",
-    "demo_open": "打开演示"
+    "demo_note": "公开演示：这些文件均为虚构，任何人都可以使用这些测试密钥打开。",
+    "close": "关闭",
+    "error_wrong_key": "此密钥无法打开本站的任何内容。请检查密钥或申请新的密钥。",
+    "demo_staff": "以员工身份打开：全部",
+    "demo_customer": "以客户身份打开：图纸和电子"
   },
   "files": {
     "loading": "加载文件中...",
@@ -46,7 +49,8 @@
     "retry": "重试",
     "resize_panel": "调整面板大小",
     "select": "选择 {{name}}",
-    "document_language": "文档语言"
+    "document_language": "文档语言",
+    "section_missing": "此栏目不存在，或需要密钥。"
   },
   "viewer": {
     "loading": "加载查看器...",

@@ -1,0 +1,8 @@
+# PUBLIC TEST KEY OF THE CUSTOMERS - it protects nothing.
+#
+# Everyone may read the demonstration with this key. It is published on purpose and only
+# opens invented documents. Never encrypt anything real for it: use
+# `rencrypt generate-keys` for your own documents.
+#
+# public key: age1xu2pn8yvujkxj6ratdl6ppsn9yuw3epez2xee835dnpgm8lf0eeqqgtdc0
+AGE-SECRET-KEY-17Q0KTN06HLTZFMD35VAWWD2824KW3M7EKQ2A7UXSMWKZXX9LH23SVWKGK8

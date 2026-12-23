@@ -11,7 +11,7 @@ use crate::{
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
-/// Pure Rust AGE key generation and encrypted manifest builder.
+/// Publishes documents for the Sapumili viewer, with one encrypted part per group of readers.
 #[derive(Debug, Parser)]
 #[command(author, version, about)]
 pub struct Cli {
@@ -66,9 +66,9 @@ impl VerboseValue {
 pub enum Command {
     /// Generate AGE v1 X25519 key pairs.
     GenerateKeys(GenerateKeysArgs),
-    /// Encrypt source trees and generate an encrypted manifest.
+    /// Publish documents: public ones as they are, the others encrypted for their group.
     Encrypt(EncryptArgs),
-    /// Decrypt an encrypted manifest and its referenced files.
+    /// Restore the documents that some keys can open, to check a publication.
     Decrypt(DecryptArgs),
 }
 
@@ -84,8 +84,11 @@ pub struct GenerateKeysArgs {
     /// Public key output directory. Overrides `<keys>/public`.
     #[arg(long)]
     pub keys_public: Option<PathBuf>,
+    /// Group of the readers. Keys are written in a folder of this name.
+    #[arg(long)]
+    pub group: String,
     /// Number of AGE key pairs to generate.
-    #[arg(long, default_value_t = 100)]
+    #[arg(long, default_value_t = 1)]
     pub count: usize,
 }
 
@@ -96,8 +99,17 @@ impl GenerateKeysArgs {
     pub fn directories(&self) -> KeyDirectories {
         let from_root = KeyDirectories::from_root(&self.keys);
         KeyDirectories {
-            private: self.keys_private.clone().unwrap_or(from_root.private),
-            public: self.keys_public.clone().unwrap_or(from_root.public),
+            private: self
+                .keys_private
+                .clone()
+                .unwrap_or(from_root.private)
+                // One folder per group: `encrypt` finds the readers of a group by its name.
+                .join(&self.group),
+            public: self
+                .keys_public
+                .clone()
+                .unwrap_or(from_root.public)
+                .join(&self.group),
         }
     }
 }
@@ -114,40 +126,24 @@ pub struct EncryptArgs {
     /// Shared key root. Reads `<keys>/public` unless `--keys-public` is set.
     #[arg(long, default_value = "keys")]
     pub keys: PathBuf,
-    /// Private key directory accepted for symmetry with `generate-keys`.
-    #[arg(long)]
-    pub keys_private: Option<PathBuf>,
-    /// Public key directory. Overrides `<keys>/public`.
+    /// Public key directory, with one folder per group. Overrides `<keys>/public`.
     #[arg(long)]
     pub keys_public: Option<PathBuf>,
-    /// Output directory for encrypted files.
-    #[arg(long, default_value = "encrypted")]
-    pub encrypted_dir: PathBuf,
-    /// Path for the generated plaintext manifest.
-    #[arg(long, default_value = "public/files.json")]
-    pub output_json: PathBuf,
-    /// Path for the encrypted manifest.
-    #[arg(long, default_value = "public/files.json.age")]
-    pub output_age: PathBuf,
-    /// Presentation file whose `sections` give the order and titles of the folders.
+    /// Secret mixed into the file names, created if missing. Default: `<keys>/names.secret`.
+    /// Keep it with the keys: without it, every file changes at the next publication.
     #[arg(long)]
-    pub portal: Option<PathBuf>,
-    /// Skip encrypting source files and only regenerate the manifest.
+    pub name_secret: Option<PathBuf>,
+    /// Folder to publish. It receives `files.json`, `open/` and `encrypted/`, and files of
+    /// older publications are removed from it.
+    #[arg(long, default_value = "public")]
+    pub output: PathBuf,
+    /// Portal file giving the access rules, and the titles of the sections.
     #[arg(long)]
-    pub skip_encrypt: bool,
-    /// Skip generating and encrypting the manifest.
-    #[arg(long)]
-    pub skip_manifest: bool,
-    /// Skip generating and encrypting tree-sitter code indexes.
+    pub portal: PathBuf,
+    /// Skip the symbol index used by "go to definition".
     #[arg(long)]
     pub skip_indexing: bool,
-    /// Keep plaintext `index_*.json` files after generating code indexes.
-    #[arg(long)]
-    pub keep_plaintext_index: bool,
-    /// Keep `files.json` after encrypting it.
-    #[arg(long)]
-    pub keep_plaintext_manifest: bool,
-    /// Print planned work without writing encrypted outputs.
+    /// Check everything and print the planned work, without writing any file.
     #[arg(long)]
     pub dry_run: bool,
 }
@@ -167,23 +163,22 @@ impl EncryptArgs {
         let key_dirs = KeyDirectories::from_root(&self.keys);
         let public_keys_dir = self.keys_public.clone().unwrap_or(key_dirs.public);
 
+        // Next to the keys, because both must be kept secret and backed up together.
+        let name_secret = self
+            .name_secret
+            .clone()
+            .unwrap_or_else(|| self.keys.join("names.secret"));
+
         EncryptOptions {
+            // All the paths below are absolute from here on.
             root: root.clone(),
             source_paths: self.paths.clone(),
             public_keys_dir: resolve_under(&root, public_keys_dir),
-            encrypted_dir: resolve_under(&root, &self.encrypted_dir),
-            output_json: resolve_under(&root, &self.output_json),
-            output_age: resolve_under(&root, &self.output_age),
-            // Optional: without it, the sections have the names of their folders.
-            portal: self
-                .portal
-                .as_ref()
-                .map(|portal| resolve_under(&root, portal)),
-            skip_encrypt: self.skip_encrypt,
-            skip_manifest: self.skip_manifest,
+            name_secret: resolve_under(&root, name_secret),
+            // Relative to the root too, like every other path of the command.
+            portal: resolve_under(&root, &self.portal),
+            output: resolve_under(&root, &self.output),
             skip_indexing: self.skip_indexing,
-            keep_plaintext_index: self.keep_plaintext_index,
-            keep_plaintext_manifest: self.keep_plaintext_manifest,
             dry_run: self.dry_run,
             message_level,
         }
@@ -193,21 +188,18 @@ impl EncryptArgs {
 /// Arguments for the decryption workflow.
 #[derive(Debug, Parser)]
 pub struct DecryptArgs {
-    /// Project root used to resolve manifest paths.
+    /// Project root used to resolve relative paths.
     #[arg(long, default_value = ".")]
     pub root: PathBuf,
     /// Shared key root. Reads `<keys>/private` unless `--keys-private` is set.
     #[arg(long, default_value = "keys")]
     pub keys: PathBuf,
-    /// Private key directory. Overrides `<keys>/private`.
+    /// Private key directory, normally the one of a group. Overrides `<keys>/private`.
     #[arg(long)]
     pub keys_private: Option<PathBuf>,
-    /// Public key directory accepted for symmetry with `generate-keys`.
-    #[arg(long)]
-    pub keys_public: Option<PathBuf>,
-    /// AGE-encrypted manifest path.
-    #[arg(long, default_value = "public/files.json.age")]
-    pub input_age: PathBuf,
+    /// Published folder, as written by `encrypt`.
+    #[arg(long, default_value = "public")]
+    pub input: PathBuf,
     /// Output directory for decrypted plaintext files.
     #[arg(long, default_value = "decrypted")]
     pub decrypted_dir: PathBuf,
@@ -225,9 +217,8 @@ impl DecryptArgs {
         let private_keys_dir = self.keys_private.clone().unwrap_or(key_dirs.private);
 
         DecryptOptions {
-            root: root.clone(),
             private_keys_dir: resolve_under(&root, private_keys_dir),
-            input_age: resolve_under(&root, &self.input_age),
+            input: resolve_under(&root, &self.input),
             decrypted_dir: resolve_under(&root, &self.decrypted_dir),
             message_level,
         }
@@ -248,6 +239,7 @@ mod tests {
             "encrypt",
             "--path=./manuals",
             "--path=./plans",
+            "--portal=portal.yaml",
             "--keys=my-keys",
         ]);
 
@@ -266,7 +258,13 @@ mod tests {
     #[test]
     fn parses_short_verbosity() {
         // `parse_from` behaves like a real command line, without starting a process.
-        let cli = Cli::parse_from(["rencrypt", "-vv", "encrypt", "--path=./manuals"]);
+        let cli = Cli::parse_from([
+            "rencrypt",
+            "-vv",
+            "encrypt",
+            "--path=./manuals",
+            "--portal=p.yaml",
+        ]);
 
         assert_eq!(cli.message_level(), crate::output::MessageLevel::Debug);
     }
@@ -274,28 +272,18 @@ mod tests {
     /// Guards the option name, which publication scripts rely on.
     #[test]
     fn parses_skip_indexing() {
-        let cli = Cli::parse_from(["rencrypt", "encrypt", "--path=./manuals", "--skip-indexing"]);
-
-        let Command::Encrypt(args) = cli.command else {
-            panic!("expected encrypt command");
-        };
-        assert!(args.skip_indexing);
-    }
-
-    /// Guards the option name used to debug the symbol index.
-    #[test]
-    fn parses_keep_plaintext_index() {
         let cli = Cli::parse_from([
             "rencrypt",
             "encrypt",
             "--path=./manuals",
-            "--keep-plaintext-index",
+            "--portal=p.yaml",
+            "--skip-indexing",
         ]);
 
         let Command::Encrypt(args) = cli.command else {
             panic!("expected encrypt command");
         };
-        assert!(args.keep_plaintext_index);
+        assert!(args.skip_indexing);
     }
 
     /// The level is accepted in upper case, as printed in the logs.
@@ -317,17 +305,23 @@ mod tests {
         assert_eq!(args.decrypted_dir, PathBuf::from("plain"));
     }
 
-    /// Without specific options, both folders are created below the shared root.
+    /// Without specific options, both folders are created below the shared root,
+    /// in a folder named after the group.
     #[test]
     fn resolves_generate_key_directories_from_shared_root() {
-        let cli = Cli::parse_from(["rencrypt", "generate-keys", "--keys=my-keys"]);
+        let cli = Cli::parse_from([
+            "rencrypt",
+            "generate-keys",
+            "--keys=my-keys",
+            "--group=staff",
+        ]);
 
         // The command name is written with a dash on the command line.
         let Command::GenerateKeys(args) = cli.command else {
             panic!("expected generate-keys command");
         };
         let dirs = args.directories();
-        assert_eq!(dirs.private, PathBuf::from("my-keys/private"));
-        assert_eq!(dirs.public, PathBuf::from("my-keys/public"));
+        assert_eq!(dirs.private, PathBuf::from("my-keys/private/staff"));
+        assert_eq!(dirs.public, PathBuf::from("my-keys/public/staff"));
     }
 }

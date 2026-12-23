@@ -8,10 +8,14 @@
   # Search engines must not list a site whose documents are confidential.
   X-Robots-Tag: noindex
 
-/files.json.age
+/files.json
   # The list of documents must always be the latest one.
   Cache-Control: no-cache
 
 /encrypted/*
-  # Names depend on the content, except for the symbol index: ask again each day.
+  # A name always gives the same file: a changed document gets another name.
+  Cache-Control: public, max-age=31536000, immutable
+
+/open/*
+  # Shorter, so that a document withdrawn from the public part does not stay for long.
   Cache-Control: public, max-age=86400

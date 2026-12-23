@@ -1,6 +1,6 @@
 [package]
 name = "rencrypt"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.91.1"
 description = "AGE key generation and file tree encryption for the Sapumili document viewer."
@@ -35,6 +35,10 @@ tree-sitter-rust = "0.24.2"
 tree-sitter-typescript = "0.23.2"
 # Reads portal.yaml. Chosen because the older `serde_yaml` is no longer maintained.
 serde-saphyr = "3.1.0"
+# Opaque file names. Version 0.12 goes with version 0.10 of sha2.
+hmac = "0.12"
+# Random numbers of the operating system, for the secret of the names.
+getrandom = { version = "0.3", features = ["std"] }
 
 [dev-dependencies]
 # The integration tests run the real binary in a temporary folder.

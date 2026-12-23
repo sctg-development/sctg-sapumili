@@ -1,9 +1,11 @@
 # Architecture
 
 ```text
-documents ──► rencrypt ──► files.json.age + encrypted/*.age ──► static host
-                                                                    │
-              reader's key ──► browser: download, decrypt, show ◄───┘
+documents + portal.yaml ──► rencrypt ──► files.json        public list
+                                         open/*.bin        public documents
+                                         encrypted/*.age   lists and documents of the groups
+                                              │
+          reader's key, if any ──► browser: download, decrypt, merge, show
 ```
 
 ## The contract between the two parts
@@ -12,16 +14,41 @@ documents ──► rencrypt ──► files.json.age + encrypted/*.age ──�
 
 | Item | Rust | TypeScript |
 |---|---|---|
-| Manifest: tree of folders and files | `file_tree.rs`, `manifest.rs` | `types/index.ts`, `useFileTree.ts` |
-| Titles of the sections, inside the manifest | `portal.rs` | `lib/portal.ts` |
-| Encrypted file, named after the SHA-256 of its original content | `manifest.rs` | `useAgeFiles.ts` |
+| List: tree of folders and files | `file_tree.rs`, `manifest.rs` | `types/index.ts`, `useFileTree.ts` |
+| Titles of the sections, inside the lists | `portal.rs` | `lib/portal.ts` |
+| Published files: `open/` needs no key, `encrypted/` does | `manifest.rs` | `useAgeFiles.ts` |
 | Symbol index, cut into chunks by the first two letters | `code_index.rs` | `lib/codeIndex.ts` |
 
 Both test suites use the same examples of symbol prefixes, to notice a divergence.
 
+### One list per group
+
+`files.json` holds the public documents and the paths of the encrypted lists. It does not say
+which list belongs to whom, so the browser tries each of them with the key of the reader,
+then `lib/library.ts` merges those that open. Each list has its own symbol index: a common one
+would reveal function names to other groups.
+
+A list only names the sections that its readers can see. `sectionOrder` gives a rank
+to each of them, so that the merged menu follows `portal.yaml`. Ranks are random increasing
+numbers: a gap does not mean that a section of another group is hidden there.
+
+### Names and cleaning
+
+| File | Name |
+|---|---|
+| Public | SHA-256 of the content |
+| Encrypted | HMAC-SHA-256 of the group, its public keys and the content, with `names.secret` |
+
+A file that exists is therefore always up to date, and is not written again. Changing the
+keys of a group changes its names, so its files are encrypted again. After writing the new
+`files.json`, `rencrypt` removes the files that it no longer names. It only removes names of
+its own form.
+
+`access.rs` decides who reads a document. All its checks run before anything is written.
+
 ## Web viewer
 
-- `context/` holds what all pages share: the key, the manifest and the read function.
+- `context/` holds what all pages share: the key, the merged tree and the read function.
 - `hooks/useAgeFiles.ts` downloads and decrypts. Two requests for the same file share one
   download. Encrypted bytes are cached in IndexedDB; decrypted bytes only in memory.
 - `components/viewers/FileViewer.tsx` chooses a viewer from the type of the file. To add
@@ -32,7 +59,7 @@ Both test suites use the same examples of symbol prefixes, to notice a divergenc
 ### Presentation
 
 `web/portal.ts` reads the public part of `portal.yaml` during the build. It copies each field
-by name, so that the sections can never reach the public code; a test checks it.
+by name, so that the sections and the groups can never reach the public code; a test checks it.
 
 ### CAD viewer
 

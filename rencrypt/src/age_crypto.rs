@@ -4,11 +4,7 @@
 
 use age::{Decryptor, Encryptor, Recipient, x25519};
 use anyhow::{Context, anyhow};
-use std::{
-    fs,
-    io::{Read, Write},
-    path::Path,
-};
+use std::io::{Read, Write};
 
 /// Parses AGE X25519 public recipient keys.
 pub fn parse_recipients(keys: &[String]) -> anyhow::Result<Vec<x25519::Recipient>> {
@@ -65,31 +61,6 @@ pub fn encrypt_bytes(
     Ok(encrypted)
 }
 
-/// Encrypts one file into another path using binary AGE format.
-pub fn encrypt_file(
-    source: &Path,
-    destination: &Path,
-    recipients: &[x25519::Recipient],
-) -> anyhow::Result<()> {
-    let mut plaintext = Vec::new();
-    // The whole file is kept in memory: documents are a few megabytes at most,
-    // and the browser has the same constraint when it decrypts them.
-    fs::File::open(source)
-        .with_context(|| format!("cannot open {}", source.display()))?
-        .read_to_end(&mut plaintext)
-        .with_context(|| format!("cannot read {}", source.display()))?;
-
-    let ciphertext = encrypt_bytes(&plaintext, recipients)
-        .with_context(|| format!("cannot encrypt {}", source.display()))?;
-
-    if let Some(parent) = destination.parent() {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("cannot create {}", parent.display()))?;
-    }
-    fs::write(destination, ciphertext)
-        .with_context(|| format!("cannot write {}", destination.display()))
-}
-
 /// Decrypts binary AGE ciphertext with the first matching identity.
 ///
 /// # Examples
@@ -129,28 +100,19 @@ pub fn decrypt_bytes(
     Ok(plaintext)
 }
 
-/// Decrypts one AGE file into another path.
-pub fn decrypt_file(
-    source: &Path,
-    destination: &Path,
-    identities: &[x25519::Identity],
-) -> anyhow::Result<()> {
-    let ciphertext =
-        fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
-    let plaintext = decrypt_bytes(&ciphertext, identities)
-        .with_context(|| format!("cannot decrypt {}", source.display()))?;
-
-    if let Some(parent) = destination.parent() {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("cannot create {}", parent.display()))?;
-    }
-    fs::write(destination, plaintext)
-        .with_context(|| format!("cannot write {}", destination.display()))
+/// Tells whether a decryption failed only because the file is for other readers.
+///
+/// Any other error means a damaged file, which must be reported.
+pub fn is_wrong_key(error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref::<age::DecryptError>(),
+        Some(age::DecryptError::NoMatchingKeys)
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{decrypt_bytes, encrypt_bytes, parse_recipients};
+    use super::{decrypt_bytes, encrypt_bytes, is_wrong_key, parse_recipients};
     use age::{Decryptor, secrecy::ExposeSecret, x25519};
     use std::io::Read;
 
@@ -182,6 +144,21 @@ mod tests {
         let decrypted = decrypt_bytes(&encrypted, &[identity]).unwrap();
 
         assert_eq!(decrypted, b"secret");
+    }
+
+    /// Both failures look alike, but only the first one is normal.
+    #[test]
+    fn tells_a_wrong_key_from_a_damaged_file() {
+        let (owner, stranger) = (x25519::Identity::generate(), x25519::Identity::generate());
+        let mut encrypted = encrypt_bytes(b"secret", &[owner.to_public()]).unwrap();
+        assert!(is_wrong_key(
+            &decrypt_bytes(&encrypted, &[stranger]).unwrap_err()
+        ));
+        // The last byte belongs to the authentication tag.
+        *encrypted.last_mut().unwrap() ^= 1;
+        assert!(!is_wrong_key(
+            &decrypt_bytes(&encrypted, &[owner]).unwrap_err()
+        ));
     }
 
     #[test]

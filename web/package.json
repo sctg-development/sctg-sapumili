@@ -20,8 +20,8 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "dev:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run dev",
-    "build:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run build"
+    "dev:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_STAFF_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key-staff.txt) VITE_DEMO_CUSTOMER_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key-customer.txt) npm run dev",
+    "build:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_STAFF_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key-staff.txt) VITE_DEMO_CUSTOMER_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key-customer.txt) npm run build"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

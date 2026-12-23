@@ -4,7 +4,7 @@
 
 /** Place where a symbol is defined. Field names are those of the Rust structure. */
 export interface SymbolLocation {
-  /** Digest found in the name of the encrypted file: it identifies the document. */
+  /** Name of the published file, without folder and extension. */
   file_hash: string
   original_path: string
   /** Counted from 1, as in the editor. */
@@ -54,11 +54,11 @@ export function findSymbol(chunk: CodeIndexChunk, symbol: string): SymbolLocatio
 }
 
 /**
- * Extracts the digest from the path of an encrypted file.
+ * Extracts the name used by the symbol index from the path of a published file.
  *
  * @param path - Path such as `encrypted/<64 hexadecimal digits>.age`.
- * @returns The digest, or `null` for any other path.
+ * @returns The 64 digits, or `null` for any other path.
  */
 export function hashFromPath(path: string | undefined): string | null {
-  return path?.match(/(?:^|\/)encrypted\/([a-f0-9]{64})\.age$/)?.[1] ?? null
+  return path?.match(/^(?:encrypted|open)\/([a-f0-9]{64})\.(?:age|bin)$/)?.[1] ?? null
 }

@@ -24,10 +24,10 @@ function load(yaml: string) {
 }
 
 describe('loadPortal', () => {
-  it('never publishes the sections', () => {
+  it('never publishes the sections nor the access rules', () => {
     // Their titles may be confidential. They only belong to the encrypted list.
-    const loaded = load('title: Site\nsections:\n  - folder: Secret-project\n')
-    expect(JSON.stringify(loaded)).not.toContain('Secret-project')
+    const loaded = load('title: Site\nsections:\n  - folder: Secret-project\naccess: { Secret-project: big-customer }\n')
+    expect(JSON.stringify(loaded)).not.toMatch(/Secret-project|big-customer/)
   })
 
   it('turns colours into style variables', () => {

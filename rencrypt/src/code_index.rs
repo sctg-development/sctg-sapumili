@@ -21,7 +21,7 @@ const INDEXABLE_EXTENSIONS: &[&str] = &["c", "cpp", "rs", "ts", "js", "tsx", "js
 /// Represents the location of a source symbol definition.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct SymbolLocation {
-    /// SHA-256 hash of the encrypted source file target.
+    /// Name of the published file where the symbol is defined.
     pub file_hash: String,
     /// Original source path shown in the navigation UI.
     pub original_path: String,
@@ -39,15 +39,6 @@ pub struct CodeIndex {
     /// Key: symbol name. Value: definition locations, preserving overloads and homonyms.
     /// Sorted, so that the same sources always give the same file.
     pub symbols: BTreeMap<String, Vec<SymbolLocation>>,
-}
-
-/// One encrypted index chunk referenced by the manifest.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EncryptedIndexChunk {
-    /// Virtual chunk name used by the UI.
-    pub virtual_name: String,
-    /// Opaque encrypted path.
-    pub encrypted_path: String,
 }
 
 /// Grammar used to parse one source file.
@@ -120,6 +111,7 @@ pub fn is_indexable_source(path: impl AsRef<Path>) -> bool {
 pub fn build_code_index(files: &[SourceFile]) -> anyhow::Result<CodeIndex> {
     // Files are processed in the order of the manifest, so the locations of a
     // symbol are always listed in the same order.
+    // The caller gives the files of one audience only, so nothing here mixes groups.
     let mut index = CodeIndex::default();
     for file in files {
         if !is_indexable_source(&file.path) {
@@ -174,6 +166,7 @@ pub fn chunk_code_index(index: CodeIndex) -> HashMap<String, CodeIndex> {
         let prefix = symbol_prefix(&symbol);
         chunks
             .entry(prefix)
+            // Created at the first symbol of this prefix.
             .or_insert_with(CodeIndex::default)
             .symbols
             .insert(symbol, locations);

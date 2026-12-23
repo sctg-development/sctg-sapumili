@@ -1,15 +1,19 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
-//! Presentation of the sections, read from `portal.yaml`.
+//! Presentation of the sections and access rules, read from `portal.yaml`.
 //!
 //! The same file also holds the public texts of the site, which the web build reads by
-//! itself. Only the sections are handled here, because their titles can be confidential:
-//! they must travel in the encrypted manifest and never in the public code of the site.
+//! itself. Only the sections and the access rules are handled here. They can be confidential:
+//! titles must travel in the encrypted manifest and never in the public code of the site.
 
 use crate::file_tree::ManifestNode;
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 /// Text that is either the same for everyone or given per language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,20 +52,24 @@ pub struct Section {
 
 /// Part of `portal.yaml` used by this tool. Other keys are checked by the web build.
 #[derive(Debug, Default, Deserialize)]
-struct PortalFile {
+pub struct Portal {
+    /// Titles and order of the sections.
     #[serde(default)]
-    sections: Vec<Section>,
+    pub sections: Vec<Section>,
+    /// Folder or file, relative to the root, then `public` or the name of a group.
+    #[serde(default)]
+    pub access: BTreeMap<String, String>,
 }
 
-/// Reads the sections of a `portal.yaml` file, in the order chosen by the author.
+/// Reads a `portal.yaml` file.
 ///
 /// # Errors
 ///
 /// Returns an error naming the file when it is missing or incorrect.
-pub fn load_sections(path: &Path) -> anyhow::Result<Vec<Section>> {
+pub fn load_portal(path: &Path) -> anyhow::Result<Portal> {
     let text =
         fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-    parse_sections(&text).with_context(|| format!("invalid portal file {}", path.display()))
+    parse_portal(&text).with_context(|| format!("invalid portal file {}", path.display()))
 }
 
 /// Parses the text of a `portal.yaml` file.
@@ -70,51 +78,68 @@ pub fn load_sections(path: &Path) -> anyhow::Result<Vec<Section>> {
 ///
 /// ```
 /// let yaml = "title: My project\nsections:\n  - folder: Plans\n    title: { fr: Dessins }\n";
-/// let sections = rencrypt::portal::parse_sections(yaml).unwrap();
-/// assert_eq!(sections[0].folder, "Plans");
+/// let portal = rencrypt::portal::parse_portal(yaml).unwrap();
+/// assert_eq!(portal.sections[0].folder, "Plans");
 /// ```
-pub fn parse_sections(text: &str) -> anyhow::Result<Vec<Section>> {
-    let portal: PortalFile = serde_saphyr::from_str(text)?;
-    Ok(portal.sections)
+///
+/// # Errors
+///
+/// Returns an error for a wrong syntax, an unknown key in a section, or a key given twice.
+pub fn parse_portal(text: &str) -> anyhow::Result<Portal> {
+    Ok(serde_saphyr::from_str(text)?)
 }
 
-/// Adds the titles to the tree and puts the sections in the chosen order.
-///
-/// Folders absent from `sections` keep their name and come last, in alphabetical order:
-/// forgetting one must not hide its documents.
+/// Checks the sections against the folders of all the audiences together.
 ///
 /// # Errors
 ///
 /// Returns an error when a section matches no published folder or appears twice. Both
 /// come from a typing error or from a renamed folder.
-pub fn apply_sections(
-    mut tree: Vec<ManifestNode>,
+pub fn check_sections<'a>(
+    nodes: impl Iterator<Item = &'a ManifestNode>,
     sections: &[Section],
-) -> anyhow::Result<Vec<ManifestNode>> {
+) -> anyhow::Result<()> {
+    let mut folders: BTreeSet<&str> = nodes
+        .filter(|node| node.node_type == "folder")
+        .map(|node| node.name.as_str())
+        .collect();
+    for section in sections {
+        // Removed once used, so a second use is not found either.
+        if !folders.remove(section.folder.as_str()) {
+            bail!(
+                "section \"{}\" is listed twice or matches no folder with documents",
+                section.folder
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Adds the titles to the tree of one audience and puts its sections in the chosen order.
+///
+/// Folders absent from `sections` keep their name and come last, in alphabetical order:
+/// forgetting one must not hide its documents. A section without any document for this
+/// audience is left out: its title must not be revealed.
+pub fn apply_sections(mut tree: Vec<ManifestNode>, sections: &[Section]) -> Vec<ManifestNode> {
     let mut ordered = Vec::with_capacity(tree.len());
     for section in sections {
         let position = tree
             .iter()
             .position(|node| node.node_type == "folder" && node.name == section.folder);
-        // Removed from the tree once used, so a second use is not found either.
-        let Some(position) = position else {
-            bail!(
-                "section \"{}\" is listed twice or matches no folder with documents",
-                section.folder
-            );
-        };
-        let mut node = tree.remove(position);
-        node.title = section.title.clone();
-        node.description = section.description.clone();
-        ordered.push(node);
+        if let Some(position) = position {
+            let mut node = tree.remove(position);
+            node.title = section.title.clone();
+            node.description = section.description.clone();
+            ordered.push(node);
+        }
     }
     ordered.extend(tree);
-    Ok(ordered)
+    ordered
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Localized, apply_sections, parse_sections};
+    use super::{Localized, apply_sections, check_sections, parse_portal};
     use crate::file_tree::{FileKind, SourceFile, build_manifest_tree};
     use std::path::PathBuf;
 
@@ -136,8 +161,8 @@ mod tests {
     #[test]
     fn orders_and_names_the_sections() {
         let yaml = "sections:\n  - folder: Plans\n    title: { en: Drawings, fr: Dessins }\n";
-        let sections = parse_sections(yaml).unwrap();
-        let result = apply_sections(tree(&["Boards", "Plans"]), &sections).unwrap();
+        let sections = parse_portal(yaml).unwrap().sections;
+        let result = apply_sections(tree(&["Boards", "Plans"]), &sections);
         // `Plans` is listed, so it comes before `Boards` despite the alphabet.
         assert_eq!(result[0].name, "Plans");
         assert!(matches!(result[0].title, Some(Localized::ByLanguage(_))));
@@ -153,17 +178,24 @@ mod tests {
             "sections: [{ folder: Plan }]",
             "sections: [{ folder: Plans }, { folder: Plans }]",
         ] {
-            let sections = parse_sections(yaml).unwrap();
-            assert!(apply_sections(tree(&["Plans"]), &sections).is_err());
+            let sections = parse_portal(yaml).unwrap().sections;
+            assert!(check_sections(tree(&["Plans"]).iter(), &sections).is_err());
         }
         // Unknown key, then unknown language.
-        assert!(parse_sections("sections: [{ folder: Plans, titel: x }]").is_err());
-        assert!(parse_sections("sections: [{ folder: Plans, title: { de: x } }]").is_err());
+        assert!(parse_portal("sections: [{ folder: Plans, titel: x }]").is_err());
+        assert!(parse_portal("sections: [{ folder: Plans, title: { de: x } }]").is_err());
+        // The same folder with two rules: keeping either one could publish documents.
+        assert!(parse_portal("access: { Plans: staff, Plans: public }").is_err());
     }
 
     /// A portal without sections is valid: the folder names are then used.
     #[test]
     fn sections_are_optional() {
-        assert!(parse_sections("title: My project\n").unwrap().is_empty());
+        assert!(
+            parse_portal("title: My project\n")
+                .unwrap()
+                .sections
+                .is_empty()
+        );
     }
 }

@@ -30,8 +30,18 @@ colors:
   # Lines. The shades of the grid and of the hovered items are derived from it.
   border: "#b4c8b0"
 
-# Order and titles of the top-level folders. This part is encrypted with the documents: it
-# is never in the public code of the site.
+# Who can read each folder: `public`, or a group of readers. The closest rule wins, and a
+# folder without any rule stops the publication. Never published.
+access:
+  Manuals: public
+  Manuals/en/internal: staff
+  Manuals/fr/internal: staff
+  Plans: customers
+  Boards: customers
+  Source: staff
+
+# Order and titles of the top-level folders. The title of a section is encrypted unless it
+# has a public document.
 sections:
   # `folder` is the name on the disk; the reader only sees the title.
   - folder: Manuals

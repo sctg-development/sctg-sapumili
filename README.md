@@ -3,15 +3,16 @@
 # ᓴᐳᒥᓕ — `sctg-sapumili`
 
 A static web site to show the documents of a technical project: source code, plans,
-circuit boards, spreadsheets and manuals. Documents are encrypted before they are
-published, and decrypted in the browser of the reader.
+circuit boards, spreadsheets and manuals. Each folder is either public or reserved for a
+group of readers. Reserved documents are encrypted before they are published, and decrypted
+in the browser of the reader.
 
-There is no server to maintain and no account to create. The host only ever holds
-encrypted files; a reader needs the private key that you gave them.
+There is no server to maintain and no account to create. Without a key, even the names of
+the reserved documents are unreadable, for visitors and for the host.
 
 | Folder | Content |
 |---|---|
-| [`rencrypt/`](rencrypt) | Rust tool that encrypts the documents and lists them |
+| [`rencrypt/`](rencrypt) | Rust tool that sorts, encrypts and lists the documents |
 | [`web/`](web) | Viewer (React, TypeScript) |
 | [`portal/`](portal) | Default texts of the site, replaced by those of [your project](docs/presentation.md) |
 | [`demo/`](demo) | Generator of invented documents, for trials and tests |
@@ -22,7 +23,7 @@ encrypted files; a reader needs the private key that you gave them.
 
 [**Open the demonstration**](https://sctg-development.github.io/sctg-sapumili/): plans, a
 circuit board, a spreadsheet, manuals and source code in several languages. Everything is
-invented, and encrypted for a [public test key](demo/test-key.txt) that the page gives you.
+invented, and partly encrypted. The page gives you two public test keys, which open different documents.
 
 ## Try it on your computer
 
@@ -35,12 +36,12 @@ npm ci --ignore-scripts
 npm run dev:demo
 ```
 
-Open the address shown, then use the button of the demonstration.
+Open the address shown, then sign in with one of the two buttons of the demonstration.
 
 ## Status
 
-The project is at its beginning. For now, every document is encrypted for the same
-readers. Public documents, groups of readers, KiCad files and AI assistance are planned.
+The project is at its beginning. A content security policy, KiCad files, DWG conversion and
+AI assistance are planned.
 See the [limits](docs/security.md#known-limits) before publishing anything confidential.
 
 ## Licence

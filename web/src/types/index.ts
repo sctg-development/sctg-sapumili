@@ -22,7 +22,7 @@ export interface FileNode {
   title?: Localized
   description?: Localized
   type: FileNodeType
-  /** Location of the encrypted file. Absent for folders. */
+  /** Published location: `open/…` needs no key, `encrypted/…` does. Absent for folders. */
   path?: string
   /** Size of the original file, in bytes. */
   size?: number
@@ -32,14 +32,25 @@ export interface FileNode {
   isOld?: boolean
 }
 
-/** Content of the decrypted manifest (`files.json.age`). */
-export interface FileTree {
+/** One published list: `files.json`, or the decrypted list of a group. */
+export interface Manifest {
   version: number
   /** ISO 8601 date of the publication. */
   generated: string
   tree: FileNode[]
-  /** Encrypted location of each chunk of the symbol index, by virtual name. */
+  /** Location of each chunk of the symbol index, by virtual name. */
   codeIndexes?: Record<string, string>
+  /** Encrypted lists of the groups. Only in the public list. */
+  groups?: string[]
+  /** Rank of the sections that this group can see. Only in the lists of the groups. */
+  sectionOrder?: Record<string, number>
+}
+
+/** Everything that the reader can open, gathered from one or more lists. */
+export interface FileTree {
+  tree: FileNode[]
+  /** A chunk can exist in several lists, each with the symbols of its own files. */
+  codeIndexes: Record<string, string[]>
 }
 
 /** Identity of the reader. It must never be written to disk nor sent anywhere. */

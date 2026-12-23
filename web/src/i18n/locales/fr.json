@@ -4,22 +4,25 @@
   },
   "home": {
     "sections": "Rubriques",
-    "sign_in": "Connectez-vous pour voir les rubriques disponibles."
+    "sign_in": "D'autres rubriques sont privées. Connectez-vous pour voir celles de votre groupe."
   },
   "auth": {
     "title": "Accès sécurisé",
-    "subtitle": "Entrez vos identifiants pour accéder aux fichiers techniques.",
+    "subtitle": "Votre clé privée ouvre les documents de votre groupe. Les documents publics n'en demandent pas.",
     "username_label": "Nom d'utilisateur",
     "username_placeholder": "ex: user042",
     "key_label": "Clé privée",
     "key_placeholder": "AGE-SECRET-KEY-1...",
-    "login": "Accéder",
+    "login": "Se connecter",
     "logout": "Déconnexion",
     "error_required": "La clé privée est requise.",
     "error_format": "Format de clé invalide (doit commencer par AGE-SECRET-KEY-1).",
     "memory_note": "La clé reste en mémoire seulement. Elle est oubliée à la déconnexion ou au rechargement de la page.",
-    "demo_note": "Démonstration publique : ces documents sont fictifs et chacun peut les ouvrir avec cette clé de test.",
-    "demo_open": "Ouvrir la démonstration"
+    "demo_note": "Démonstration publique : ces documents sont fictifs et chacun peut les ouvrir avec ces clés de test.",
+    "close": "Fermer",
+    "error_wrong_key": "Cette clé n'ouvre rien sur ce site. Vérifiez-la ou demandez-en une nouvelle.",
+    "demo_staff": "Ouvrir comme l'équipe : tout",
+    "demo_customer": "Ouvrir comme un client : plans et électronique"
   },
   "files": {
     "loading": "Chargement des fichiers...",
@@ -46,7 +49,8 @@
     "retry": "Réessayer",
     "resize_panel": "Redimensionner le panneau",
     "select": "Sélectionner {{name}}",
-    "document_language": "Langue des documents"
+    "document_language": "Langue des documents",
+    "section_missing": "Cette rubrique n'existe pas, ou demande une clé."
   },
   "viewer": {
     "loading": "Chargement du visualiseur...",

@@ -10,8 +10,8 @@ import type { Localized, Portal } from './src/lib/portal'
 /** Languages of the interface. The order is the one of the fallback. */
 const LANGUAGES = ['en', 'fr', 'zh'] as const
 
-/** Keys of `portal.yaml`. `sections` is only read by `rencrypt`, never by this file. */
-const KEYS = ['title', 'tagline', 'logo', 'contact', 'colors', 'sections']
+/** Keys of `portal.yaml`. `sections` and `access` are only read by `rencrypt`. */
+const KEYS = ['title', 'tagline', 'logo', 'contact', 'colors', 'sections', 'access']
 
 /**
  * Colours that can be chosen, with the style variables that depend on each of them.
@@ -114,7 +114,7 @@ export function loadPortal(directory: string): LoadedPortal {
   return {
     logoFile,
     css: readColors((data.colors ?? {}) as Record<string, unknown>),
-    // Each field is copied by name. `data` as a whole would publish the sections.
+    // Each field is copied by name. `data` as a whole would publish the sections and the groups.
     portal: {
       title: readLocalized(data.title, 'title'),
       ...(data.tagline ? { tagline: readLocalized(data.tagline, 'tagline') } : {}),

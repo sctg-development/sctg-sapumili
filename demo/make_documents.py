@@ -133,10 +133,13 @@ def main() -> int:
     root = Path(sys.argv[1])
     # The top folders are the sections of the site; `en` and `fr` are its languages.
     # `Source` is missing here on purpose: the copy below refuses an existing folder.
-    for folder in ("Manuals/en", "Manuals/fr", "Plans", "Boards"):
+    for folder in ("Manuals/en/internal", "Manuals/fr/internal", "Plans", "Boards"):
         (root / folder).mkdir(parents=True, exist_ok=True)
     (root / "Manuals/en/guide.pdf").write_bytes(pdf("Demonstration", "This document is invented."))
     (root / "Manuals/fr/guide.pdf").write_bytes(pdf("Demonstration", "Ce document est fictif."))
+    # In a public section, but only for the staff: see the access rules of the portal.
+    (root / "Manuals/en/internal/repair.pdf").write_bytes(pdf("Repair", "For the staff only."))
+    (root / "Manuals/fr/internal/repair.pdf").write_bytes(pdf("Reparation", "Pour les employes."))
     # Plans need no language folder: a drawing is the same for everyone.
     (root / "Plans/flange.dxf").write_bytes(dxf("DEMO FLANGE"))
     # One folder per language, to try the colours and the navigation between files.

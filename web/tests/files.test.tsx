@@ -54,6 +54,14 @@ describe('useAgeFiles', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('reads public files without a key, and only them', async () => {
+    // Not encrypted: the content is served as it is.
+    site.set('/open/a.bin', new TextEncoder().encode('hello'))
+    const { result } = renderHook(() => useAgeFiles(null))
+    await act(() => expect(result.current.read('open/a.bin')).resolves.toHaveLength(5))
+    await act(() => expect(result.current.read('encrypted/a.age')).rejects.toThrow('Not signed in'))
+  })
+
   it('refuses another key', async () => {
     // Real keys: a fake decryption would prove nothing about access.
     const [owner, stranger] = [await generateX25519Identity(), await generateX25519Identity()]
@@ -86,22 +94,55 @@ describe('useAgeFiles', () => {
 })
 
 describe('useFileTree', () => {
-  it('reads nothing before the sign-in', () => {
-    const { result } = renderHook(() => useFileTree(null))
-    expect(result.current).toMatchObject({ tree: null, loading: false })
-    // Even a request would reveal that someone is looking for documents.
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
+  /** Publishes a list with one section, encrypted when a key is given. */
+  async function publishList(path: string, section: string, more: object, key?: string) {
+    // An empty folder is enough: only its name is compared.
+    const tree = [{ id: section, name: section, type: 'folder', children: [] }]
+    // The date is never compared, so any text is accepted.
+    const json = JSON.stringify({ version: 2, generated: 'now', tree, ...more })
+    site.set(`/${path}`, key ? await encryptFor(key, json) : new TextEncoder().encode(json))
+  }
 
-  it('reads the manifest', async () => {
-    const key = await generateX25519Identity()
-    // The smallest valid manifest: its content is tested on the Rust side.
-    site.set('/files.json.age', await encryptFor(key, JSON.stringify({ version: 1, generated: '', tree: [] })))
-    const { result } = renderHook(() => useFileTree(key))
+  it('shows the public part without a key', async () => {
+    await publishList('files.json', 'Manuals', { groups: ['encrypted/a.age'] })
+    const { result } = renderHook(() => useFileTree(null))
     // True from the first rendering, otherwise "no document" would flash.
     expect(result.current.loading).toBe(true)
-    // Decryption is asynchronous, so the result comes a few renderings later.
-    await waitFor(() => expect(result.current.tree?.version).toBe(1))
+    await waitFor(() => expect(result.current.tree?.tree[0].name).toBe('Manuals'))
+    expect(result.current).toMatchObject({ hasPrivatePart: true, wrongKey: false, loading: false })
+    // The encrypted list is not even requested: it would be useless.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds the documents of the group, and only them', async () => {
+    const [mine, other] = [await generateX25519Identity(), await generateX25519Identity()]
+    await publishList('files.json', 'Manuals', { groups: ['encrypted/a.age', 'encrypted/b.age'] })
+    await publishList('encrypted/a.age', 'Plans', { sectionOrder: { Plans: 1, Manuals: 2 } }, mine)
+    // Present on the site, but it must neither appear nor cause an error.
+    await publishList('encrypted/b.age', 'Source', {}, other)
+    const { result } = renderHook(() => useFileTree(mine))
+    await waitFor(() => expect(result.current.tree?.tree.map((node) => node.name)).toEqual(['Plans', 'Manuals']))
+    expect(result.current).toMatchObject({ wrongKey: false, error: null })
+  })
+
+  it('tells a wrong key from a damaged list', async () => {
+    const [owner, stranger] = [await generateX25519Identity(), await generateX25519Identity()]
+    await publishList('files.json', 'Manuals', { groups: ['encrypted/a.age'] })
+    // The only group of this site, and the key is not in it.
+    await publishList('encrypted/a.age', 'Plans', {}, owner)
+    // Valid key, but of someone else.
+    const { result } = renderHook(() => useFileTree(stranger))
+    await waitFor(() => expect(result.current.wrongKey).toBe(true))
+    // The public part must survive a mistake in the key.
+    expect(result.current.tree?.tree).toHaveLength(1)
+
+    // One wrong byte at the end: the key is right, but the content is not.
+    site.get('/encrypted/a.age')![site.get('/encrypted/a.age')!.length - 1] ^= 1
+    // Another reader, hence another hook: the first one keeps its state.
+    const damaged = renderHook(() => useFileTree(owner))
+    // Reported as a problem of the site, so that the reader does not doubt the key.
+    await waitFor(() => expect(damaged.result.current.error).not.toBeNull())
+    expect(damaged.result.current.wrongKey).toBe(false)
   })
 })
 

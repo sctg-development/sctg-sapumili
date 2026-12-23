@@ -18,15 +18,26 @@ export async function ageDecrypt(bytes: Uint8Array, privateKey: string): Promise
 }
 
 /**
+ * Tells whether a decryption failed only because the file is for other readers.
+ *
+ * The library gives no error type, hence the comparison of texts. A test with a real key
+ * fails if a new version changes this message.
+ */
+export function isWrongKey(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('no identity matched')
+}
+
+/**
  * Downloads a file of the site.
  *
  * @param path - Path relative to the root of the site, with or without a leading `/`.
+ * @param cache - `no-cache` asks the server whether the copy of the browser is still valid.
  * @returns The raw bytes.
  * @throws Error with the HTTP status when the file is missing.
  */
-export async function fetchBytes(path: string): Promise<Uint8Array> {
+export async function fetchBytes(path: string, cache: RequestCache = 'default'): Promise<Uint8Array> {
   // BASE_URL allows the site to be published in a sub-folder.
-  const response = await fetch(`${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`)
+  const response = await fetch(`${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`, { cache })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return new Uint8Array(await response.arrayBuffer())
 }
