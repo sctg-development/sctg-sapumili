@@ -104,7 +104,7 @@ function readAi(value: Record<string, unknown>): AiEndpoint[] {
   checkKeys(value, ['endpoints', 'denied_groups'], 'ai')
   if (!isTextList(value.denied_groups ?? [])) throw new Error('portal.yaml: "denied_groups" must be a list of groups')
   if (!Array.isArray(value.endpoints) || value.endpoints.length === 0) throw new Error('portal.yaml: "ai" needs a list of "endpoints"')
-  return value.endpoints.map((endpoint: Record<string, unknown>) => {
+  const endpoints = value.endpoints.map((endpoint: Record<string, unknown>) => {
     checkKeys(endpoint, ['name', 'url', 'models'], 'ai.endpoints')
     const { name, url, models = [] } = endpoint
     if (typeof name !== 'string' || !name) throw new Error('portal.yaml: each AI endpoint needs a "name"')
@@ -114,6 +114,10 @@ function readAi(value: Record<string, unknown>): AiEndpoint[] {
     if (!isTextList(models)) throw new Error(`portal.yaml: "models" of "${name}" must be a list of names`)
     return { name, url, models }
   })
+  // The key of the reader is stored by address: two services would share it by mistake.
+  const twice = endpoints.find(({ url }, index) => endpoints.findIndex((other) => other.url === url) !== index)
+  if (twice) throw new Error(`portal.yaml: the AI address ${twice.url} is listed twice`)
+  return endpoints
 }
 
 /**

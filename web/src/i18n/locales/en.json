@@ -73,6 +73,7 @@
     "settings": "AI settings",
     "settings_note": "The assistant works with your own keys, and each service charges you directly. The keys stay in this browser, not encrypted: anyone who uses this computer account can read them. Your private key for the documents is never sent.",
     "key": "API key",
+    "key_optional": "API key, if the program asks for one",
     "models": "Models, one per line",
     "find_models": "List the available models",
     "add_model": "Add a model…",

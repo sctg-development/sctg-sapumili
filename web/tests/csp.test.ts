@@ -15,9 +15,9 @@ it('only trusts the files of the site', () => {
 })
 
 it('opens the AI services to the main page only', () => {
-  const urls = ['https://ai.example/v1']
+  const urls = ['https://ai.example/v1', 'https://other.example/api/v1']
   // The final slash forbids the other pages of the same server.
-  expect(pagePolicy('/index.html', urls)['connect-src']).toEqual(["'self'", 'https://ai.example/v1/'])
+  expect(pagePolicy('/index.html', urls)['connect-src']).toEqual(["'self'", 'https://ai.example/v1/', 'https://other.example/api/v1/'])
   // The CAD viewer runs a lot of code by others: it has no reason to use them.
   expect(pagePolicy('/cad.html', urls)).toBe(POLICY)
 })

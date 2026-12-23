@@ -25,7 +25,9 @@ In [`portal.yaml`](presentation.md):
 
 ```yaml
 ai:
-  endpoints:
+  endpoints:              # as many services as you want
+    - name: Our gateway
+      url: https://ai.example.com/v1
     - name: OpenAI
       url: https://api.openai.com/v1
       models: []            # names to suggest, optional
@@ -34,6 +36,8 @@ ai:
   denied_groups: [customers]
 ```
 
+- The reader sees the services in this order, and enters one key for each. The addresses
+  are visible to every visitor of the site: do not list a private server on a public one.
 - `url` is the part before `/chat/completions`, without a final slash. The service must follow
   the protocol of OpenAI and accept requests from web pages, which some refuse.
 - `http` is only accepted for a program on the computer of the reader. The document then

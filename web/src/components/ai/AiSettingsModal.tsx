@@ -46,14 +46,13 @@ function EndpointForm({ endpoint, value, onChange }: EndpointFormProps) {
       <legend className="section-title px-1">{endpoint.name}</legend>
       {/* The exact address: the reader must know who receives the documents. */}
       <p className="text-xs font-mono text-ink-600">{endpoint.url}</p>
-      {!isLocal(endpoint.url) && (
-        <label className="block space-y-1 text-xs">
-          <span>{t('ai.key')}</span>
-          {/* Not the key of this site: password managers must not mix them. */}
-          <input type="password" autoComplete="off" value={value.apiKey} className={FIELD_CLASS}
-            onChange={(event) => onChange({ ...value, apiKey: event.target.value.trim() })} />
-        </label>
-      )}
+      <label className="block space-y-1 text-xs">
+        {/* A gateway on this computer can ask for one too. */}
+        <span>{t(isLocal(endpoint.url) ? 'ai.key_optional' : 'ai.key')}</span>
+        {/* Not the key of this site: password managers must not mix them. */}
+        <input type="password" autoComplete="off" value={value.apiKey} className={FIELD_CLASS}
+          onChange={(event) => onChange({ ...value, apiKey: event.target.value.trim() })} />
+      </label>
       <label className="block space-y-1 text-xs">
         <span>{t('ai.models')}</span>
         {/* Free text, as some services have models that they do not list. */}

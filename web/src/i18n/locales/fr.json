@@ -73,6 +73,7 @@
     "settings": "Réglages de l'IA",
     "settings_note": "L'assistant utilise vos propres clés, et chaque service vous facture directement. Les clés restent dans ce navigateur, sans chiffrement : toute personne qui utilise cette session d'ordinateur peut les lire. Votre clé privée des documents n'est jamais envoyée.",
     "key": "Clé d'API",
+    "key_optional": "Clé d'API, si le programme en demande une",
     "models": "Modèles, un par ligne",
     "find_models": "Lister les modèles disponibles",
     "add_model": "Ajouter un modèle…",

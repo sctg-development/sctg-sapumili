@@ -63,6 +63,15 @@ describe('ai services', () => {
     expect(load('title: Site').portal.ai).toBeUndefined()
   })
 
+  it('accepts several services, each with its own address', () => {
+    // Any mix: a gateway of the company, a public service, a local program.
+    const list = (...urls: string[]) => load(`title: Site\nai: { endpoints: [${urls.map((url) => `{ name: A, url: "${url}" }`).join(', ')}] }`)
+    const urls = ['https://gateway.example/v1', 'https://api.example/v1', 'http://localhost:11434/v1']
+    expect(list(...urls).portal.ai?.map(({ url }) => url)).toEqual(urls)
+    // Two entries would share the same key and the same models.
+    expect(() => list(urls[0], urls[0])).toThrow('listed twice')
+  })
+
   it('refuses addresses that would weaken the security policy', () => {
     // Clear text on the network, any host, a second rule, then a slash that would double.
     for (const url of ['http://ai.example/v1', 'https://*.example/v1', "https://a.example; script-src *", 'https://a.example/v1/']) {
