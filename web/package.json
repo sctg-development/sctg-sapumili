@@ -20,8 +20,8 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "dev:demo": "VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run dev",
-    "build:demo": "VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run build"
+    "dev:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run dev",
+    "build:demo": "PORTAL_DIR=../demo/portal VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run build"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",
@@ -44,6 +44,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.4",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.8",
     "vue": "^3.5.48",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
@@ -64,7 +65,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "overrides": {
     "lodash-es": "^4.18.1",

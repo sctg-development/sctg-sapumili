@@ -12,8 +12,9 @@
      the theme below, so that a new palette is changed in a single place. */
   /* Paper / cream palette */
   --color-paper-50:  #fdfaf2;
-  --color-paper-100: #f7f0d8;
-  --color-paper-200: #f0e4b8;
+  /* Mixed from the colours of the project, so that they always match them. */
+  --color-paper-100: color-mix(in srgb, var(--border) 20%, var(--surface));
+  --color-paper-200: color-mix(in srgb, var(--border) 40%, var(--surface));
   --color-paper-300: #e8d595;
   --color-paper-400: #dfc370;
   --color-paper-500: #d4ae4a;
@@ -109,8 +110,8 @@ html, body {
 /* Graph paper made of two gradients: no image to download, and sharp at any zoom. */
 .tech-grid-bg {
   background-image:
-    linear-gradient(rgba(200,185,155,0.3) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(200,185,155,0.3) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--border) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 30%, transparent) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
@@ -122,11 +123,11 @@ html, body {
   font-size: 0.8rem;
 }
 .file-tree-item:hover {
-  background-color: rgba(192, 57, 43, 0.08);
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 /* Same tint as above, but stronger: the open document must stay visible on hover. */
 .file-tree-item.selected {
-  background-color: rgba(192, 57, 43, 0.15);
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
 }
 
@@ -148,6 +149,12 @@ html, body {
   color: var(--accent);
   letter-spacing: 0.2em;
 }
+
+/* ── Texts written in Markdown ───────────────────────────── */
+/* Tailwind removes the usual style of lists and links: only these need it back. */
+.markdown > * + * { margin-top: 0.75rem; }
+.markdown ul { list-style: disc; padding-left: 1.25rem; }
+.markdown a { color: var(--accent); text-decoration: underline; }
 
 /* ── Scrollbar styling ───────────────────────────────────── */
 /* Thin bars leave more room to documents. Firefox ignores these rules and keeps its

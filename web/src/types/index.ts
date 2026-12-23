@@ -2,6 +2,8 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 /** Types shared by the viewer. They mirror the manifest written by `rencrypt`. */
 
+import type { Localized } from '../lib/portal'
+
 /**
  * Kind of a manifest node.
  *
@@ -16,6 +18,9 @@ export type FileNodeType =
 export interface FileNode {
   id: string
   name: string
+  /** Title chosen in `portal.yaml`, only for sections. Use `nodeTitle` to display it. */
+  title?: Localized
+  description?: Localized
   type: FileNodeType
   /** Location of the encrypted file. Absent for folders. */
   path?: string

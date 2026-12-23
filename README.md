@@ -13,6 +13,7 @@ encrypted files; a reader needs the private key that you gave them.
 |---|---|
 | [`rencrypt/`](rencrypt) | Rust tool that encrypts the documents and lists them |
 | [`web/`](web) | Viewer (React, TypeScript) |
+| [`portal/`](portal) | Default texts of the site, replaced by those of [your project](docs/presentation.md) |
 | [`demo/`](demo) | Generator of invented documents, for trials and tests |
 | [`docs/`](docs/README.md) | Manual |
 | [`scripts/`](scripts) | Checks of the project rules |

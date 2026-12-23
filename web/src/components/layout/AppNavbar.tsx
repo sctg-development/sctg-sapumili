@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useLibrary } from '../../context/LibraryContext'
+import portal from 'virtual:portal'
 import { changeLanguage, LANGUAGES, toLanguage } from '../../i18n'
+import { localize, nodeTitle } from '../../lib/portal'
 
 /** Navigation bar: sections of the site, interface language and sign-out. */
 export default function AppNavbar() {
@@ -23,7 +25,7 @@ export default function AppNavbar() {
     ...(manifest.tree?.tree ?? [])
       // Files at the root of the project have no section, so they are not in the menu.
       .filter((node) => node.type === 'folder')
-      .map((node) => ({ to: `/section/${encodeURIComponent(node.id)}`, label: node.name })),
+      .map((node) => ({ to: `/section/${encodeURIComponent(node.id)}`, label: nodeTitle(node, current) })),
   ]
 
   /** Signs out, then leaves the page, whose address names a section. */
@@ -37,7 +39,8 @@ export default function AppNavbar() {
     <header className="border-b border-border bg-paper-50/80 backdrop-blur-sm sticky top-0 z-50">
       {/* On small screens the links scroll sideways instead of taking several lines. */}
       <nav className="flex items-center gap-4 px-4 sm:px-8 h-14 overflow-x-auto">
-        <img src={`${import.meta.env.BASE_URL}logo.svg`} alt={t('home.brand')} className="h-6 shrink-0" />
+        {/* Logo of the project; the one of the viewer is at the bottom of the page. */}
+        <img src={import.meta.env.BASE_URL + portal.logo} alt={localize(portal.title, current)} className="h-6 shrink-0" />
         {/* Takes the free space, which pushes the other controls to the right. */}
         <div className="flex items-center gap-1 flex-1">
           {links.map(({ to, label }) => (

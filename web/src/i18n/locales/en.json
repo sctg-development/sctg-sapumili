@@ -3,10 +3,6 @@
     "home": "Home"
   },
   "home": {
-    "brand": "Sapumili",
-    "title": "Project documents",
-    "tagline": "Code, plans, schematics and manuals in one place",
-    "welcome": "Browse the folders below. Encrypted files are decrypted in your browser: your key never leaves it.",
     "sections": "Sections",
     "sign_in": "Sign in to see the available sections."
   },

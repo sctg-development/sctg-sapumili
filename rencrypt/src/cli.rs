@@ -129,6 +129,9 @@ pub struct EncryptArgs {
     /// Path for the encrypted manifest.
     #[arg(long, default_value = "public/files.json.age")]
     pub output_age: PathBuf,
+    /// Presentation file whose `sections` give the order and titles of the folders.
+    #[arg(long)]
+    pub portal: Option<PathBuf>,
     /// Skip encrypting source files and only regenerate the manifest.
     #[arg(long)]
     pub skip_encrypt: bool,
@@ -171,6 +174,11 @@ impl EncryptArgs {
             encrypted_dir: resolve_under(&root, &self.encrypted_dir),
             output_json: resolve_under(&root, &self.output_json),
             output_age: resolve_under(&root, &self.output_age),
+            // Optional: without it, the sections have the names of their folders.
+            portal: self
+                .portal
+                .as_ref()
+                .map(|portal| resolve_under(&root, portal)),
             skip_encrypt: self.skip_encrypt,
             skip_manifest: self.skip_manifest,
             skip_indexing: self.skip_indexing,

@@ -80,7 +80,7 @@ test('dxf plan', async ({ page }) => {
 })
 
 test('source code, and go to definition', async ({ page }) => {
-  await openDocument(page, 'Source', 'pump.cpp')
+  await openDocument(page, 'Source code', 'pump.cpp')
   await page.getByText('currentSpeed').first().waitFor()
   // Puts the cursor on the word: the editor draws whole lines, not one element per word.
   await page.getByText('void Pump::start').click({ position: { x: 45, y: 8 } })
@@ -93,7 +93,7 @@ test('source code, and go to definition', async ({ page }) => {
 })
 
 test('gerber board', async ({ page }) => {
-  await openDocument(page, 'Boards', 'demo.gerber.zip')
+  await openDocument(page, 'Electronics', 'demo.gerber.zip')
   // One of the few formats drawn as vectors, hence a real element to look for.
   await expect(page.locator('main svg[viewBox]').first()).toBeVisible()
   await page.waitForTimeout(2000)
@@ -101,7 +101,7 @@ test('gerber board', async ({ page }) => {
 })
 
 test('spreadsheet', async ({ page }) => {
-  await openDocument(page, 'Boards', 'parts.xlsx')
+  await openDocument(page, 'Electronics', 'parts.xlsx')
   // The last row proves that the whole sheet was read.
   await expect(page.getByRole('cell', { name: 'Screw M4' })).toBeVisible()
   await page.screenshot({ path: 'test-results/xlsx.png' })
@@ -110,11 +110,11 @@ test('spreadsheet', async ({ page }) => {
 test('the demonstration opens in one click', async ({ page }) => {
   await page.goto('')
   await page.getByRole('button', { name: 'Open the demonstration' }).click()
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Source' })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Source code' })).toBeVisible()
 })
 
 test('every supported language has its colours', async ({ page }) => {
-  await openDocument(page, 'Source', 'pump.h')
+  await openDocument(page, 'Source code', 'pump.h')
   // One file per grammar. A missing grammar shows plain text without any error.
   for (const file of ['valve.c', 'tank.rs', 'moisture.ts', 'MoistureGauge.tsx', 'schedule.js',
     'WaterButton.jsx', 'garden.yaml', 'garden.toml', 'garden.json', 'garden.html', 'garden.xml']) {
@@ -123,4 +123,16 @@ test('every supported language has its colours', async ({ page }) => {
     // `mtk1` is the style of plain text: anything else comes from a grammar.
     await expect(page.locator('.view-line span[class^="mtk"]:not(.mtk1)').first()).toBeVisible()
   }
+})
+
+test('the site takes the presentation of the project', async ({ page }) => {
+  await page.goto('')
+  // Read before the sign-in: the title is public.
+  await expect(page).toHaveTitle('Demonstration garden')
+  await signIn(page)
+  await page.getByRole('button', { name: 'FR', exact: true }).click()
+  await expect(page).toHaveTitle('Jardin de démonstration')
+  // The titles come from the encrypted list, the text from a Markdown file.
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Électronique' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Voir le projet sur GitHub' })).toBeVisible()
 })

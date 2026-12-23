@@ -9,6 +9,8 @@ import '@fontsource/share-tech-mono'
 // Loaded before the pages, which ask for their texts as soon as they are displayed.
 import './i18n'
 import './index.css'
+// After the default colours, which it replaces.
+import 'virtual:portal.css'
 import App from './App'
 
 const root = document.getElementById('root')

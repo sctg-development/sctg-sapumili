@@ -1,0 +1,12 @@
+# Default presentation, used when a project does not give its own.
+#
+# Do not write the name of a product here: copy this folder next to the documents of the
+# project, change the copy, then build with PORTAL_DIR=/path/to/the/copy.
+title:
+  en: Project documents
+  fr: Documents de projet
+  zh: 项目文件
+tagline:
+  en: Code, plans, schematics and manuals in one place
+  fr: Code, plans, schémas et manuels au même endroit
+  zh: 代码、图纸、原理图和手册集于一处

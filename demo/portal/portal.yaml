@@ -1,0 +1,60 @@
+# Presentation of the demonstration. It is also the reference example of every option.
+
+# A text can be the same for everyone, or given per language (en, fr, zh).
+title:
+  en: Demonstration garden
+  fr: Jardin de démonstration
+  zh: 演示花园
+# Short sentence below the title.
+tagline:
+  en: An imaginary watering system
+  fr: Un arrosage automatique imaginaire
+  zh: 虚构的自动灌溉系统
+
+# File of this folder. Without it, the logo of the viewer is used.
+logo: garden.svg
+
+contact:
+  # Shown at the bottom of every page. An `email` can be added.
+  name: SCTG Development
+  url: https://github.com/sctg-development/sctg-sapumili
+
+# Written with six digits. The quotes are needed, as # starts a comment in YAML.
+colors:
+  # Titles, active links and buttons. It must be dark enough for a white text.
+  primary: "#1a6e42"
+  # Whole page.
+  background: "#f1f6ee"
+  # Panels and windows, a little lighter than the page.
+  surface: "#fbfdf9"
+  # Lines. The shades of the grid and of the hovered items are derived from it.
+  border: "#b4c8b0"
+
+# Order and titles of the top-level folders. This part is encrypted with the documents: it
+# is never in the public code of the site.
+sections:
+  # `folder` is the name on the disk; the reader only sees the title.
+  - folder: Manuals
+    title: { en: Manuals, fr: Manuels, zh: 手册 }
+    description:
+      en: How to use the watering system
+      fr: Comment utiliser l'arrosage
+      zh: 如何使用灌溉系统
+  - folder: Plans
+    title: { en: Plans, fr: Plans, zh: 图纸 }
+    description:
+      en: Mechanical parts
+      fr: Pièces mécaniques
+      zh: 机械零件
+  - folder: Boards
+    title: { en: Electronics, fr: Électronique, zh: 电子 }
+    description:
+      en: Circuit board and list of parts
+      fr: Circuit imprimé et liste des pièces
+      zh: 电路板和零件清单
+  - folder: Source
+    title: { en: Source code, fr: Code source, zh: 源代码 }
+    description:
+      en: One short example per language
+      fr: Un court exemple par langage
+      zh: 每种语言一个简短示例

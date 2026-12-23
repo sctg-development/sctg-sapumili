@@ -10,6 +10,7 @@ use crate::{
     hash::sha256_reader,
     keys,
     output::MessageLevel,
+    portal::{apply_sections, load_sections},
 };
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,8 @@ pub struct EncryptOptions {
     pub output_json: PathBuf,
     /// AGE-encrypted manifest path.
     pub output_age: PathBuf,
+    /// `portal.yaml` file describing the sections, if any.
+    pub portal: Option<PathBuf>,
     /// Skips source file encryption.
     pub skip_encrypt: bool,
     /// Skips manifest generation and manifest encryption.
@@ -188,6 +191,10 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
 
     if !options.skip_manifest {
         let tree = build_manifest_tree(&files);
+        let tree = match &options.portal {
+            Some(portal) => apply_sections(tree, &load_sections(portal)?)?,
+            None => tree,
+        };
         // Without an index, the viewer still shows sources, but cannot navigate.
         let index_chunks = if options.skip_indexing {
             Vec::new()
@@ -461,6 +468,8 @@ mod tests {
     fn extracts_files_from_manifest_tree() {
         // Only the name, the type and the path matter for this test.
         let file = ManifestNode {
+            title: None,
+            description: None,
             id: "manuals_guide-pdf".to_owned(),
             name: "guide.pdf".to_owned(),
             node_type: "pdf".to_owned(),
@@ -471,6 +480,8 @@ mod tests {
             is_old: None,
         };
         let tree = vec![ManifestNode {
+            title: None,
+            description: None,
             id: "manuals".to_owned(),
             name: "manuals".to_owned(),
             node_type: "folder".to_owned(),

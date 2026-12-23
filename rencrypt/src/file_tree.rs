@@ -2,7 +2,7 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 //! Source tree discovery and manifest node construction.
 
-use crate::hash::sha256_file;
+use crate::{hash::sha256_file, portal::Localized};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -226,6 +226,12 @@ pub struct ManifestNode {
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Title replacing the name, for the sections described in `portal.yaml`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub title: Option<Localized>,
+    /// Short presentation of a section, shown on the home page.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub description: Option<Localized>,
     /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`.
     #[serde(rename = "type")]
     pub node_type: String,
@@ -286,6 +292,8 @@ fn insert_file(root: &mut FolderBuilder, file: &SourceFile) {
     folder.files.push(ManifestNode {
         id: path_to_id(&rel),
         name: components.last().cloned().unwrap_or_default(),
+        title: None,
+        description: None,
         node_type: file.kind.as_manifest_type().to_owned(),
         children: Vec::new(),
         path: Some(format!("encrypted/{}.age", file.digest)),
@@ -330,6 +338,9 @@ fn finish_folder(
         nodes.push(ManifestNode {
             id: path_to_id(&rel),
             name,
+            // Added later, and only to sections: see `portal::apply_sections`.
+            title: None,
+            description: None,
             node_type: "folder".to_owned(),
             children,
             path: None,

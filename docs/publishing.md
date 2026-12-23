@@ -48,6 +48,9 @@ rencrypt encrypt --root "$PWD/documents" --path . --keys "$PWD/keys" \
   --output-json "$PWD/files.json" --output-age "$PWD/web/public/files.json.age"
 ```
 
+Add `--portal "$PWD/portal/portal.yaml"` to give titles to the sections, as explained in
+[Presenting a project](presentation.md).
+
 Relative paths start from `--root`, hence the full paths. The root must be the folder that
 contains the sections, otherwise the site shows a single section with everything in it.
 

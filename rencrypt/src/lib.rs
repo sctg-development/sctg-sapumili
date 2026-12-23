@@ -14,5 +14,6 @@ pub mod hash;
 pub mod keys;
 pub mod manifest;
 pub mod output;
+pub mod portal;
 
 pub use cli::{Cli, Command};

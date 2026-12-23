@@ -22,6 +22,7 @@ sed -n 's/^# public key: //p' "$root/demo/test-key.txt" > "$work/keys/demo.pub"
 
 cd "$root/rencrypt"
 cargo run --quiet -- encrypt --root "$work/documents" --path . --keys-public "$work/keys" \
+  --portal "$root/demo/portal/portal.yaml" \
   --encrypted-dir "$public/encrypted" \
   --output-json "$work/files.json" --output-age "$public/files.json.age"
 

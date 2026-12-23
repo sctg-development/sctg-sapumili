@@ -13,6 +13,7 @@ documents ──► rencrypt ──► files.json.age + encrypted/*.age ──�
 | Item | Rust | TypeScript |
 |---|---|---|
 | Manifest: tree of folders and files | `file_tree.rs`, `manifest.rs` | `types/index.ts`, `useFileTree.ts` |
+| Titles of the sections, inside the manifest | `portal.rs` | `lib/portal.ts` |
 | Encrypted file, named after the SHA-256 of its original content | `manifest.rs` | `useAgeFiles.ts` |
 | Symbol index, cut into chunks by the first two letters | `code_index.rs` | `lib/codeIndex.ts` |
 
@@ -27,6 +28,11 @@ Both test suites use the same examples of symbol prefixes, to notice a divergenc
   a format, add its type in `rencrypt/src/file_tree.rs` and `types/index.ts`, then a
   viewer here.
 - Each viewer is downloaded when it is first needed.
+
+### Presentation
+
+`web/portal.ts` reads the public part of `portal.yaml` during the build. It copies each field
+by name, so that the sections can never reach the public code; a test checks it.
 
 ### CAD viewer
 

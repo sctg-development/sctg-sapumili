@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom'
 import DocumentBrowser from '../components/files/DocumentBrowser'
 import { useLibrary } from '../context/LibraryContext'
 import { toLanguage } from '../i18n'
+import { nodeTitle } from '../lib/portal'
 import { sectionLanguages, sectionNodes } from '../lib/tree'
 import type { Language } from '../types'
 
@@ -31,7 +32,7 @@ export default function Section() {
     <div className="h-[calc(100vh-7rem)] flex flex-col">
       {/* The title stays visible, since the document below takes the whole height. */}
       <div className="flex items-center justify-between px-6 py-3 border-b border-border">
-        <h1 className="section-title">{section?.name}</h1>
+        <h1 className="section-title">{section && nodeTitle(section, toLanguage(i18n.language))}</h1>
         {/* The switcher is useless, and confusing, with fewer than two languages. */}
         {languages.length > 1 && (
           <div role="group" aria-label={t('files.document_language')} className="flex border border-border rounded overflow-hidden">

@@ -3,10 +3,6 @@
     "home": "Accueil"
   },
   "home": {
-    "brand": "Sapumili",
-    "title": "Documents de projet",
-    "tagline": "Code, plans, schémas et manuels au même endroit",
-    "welcome": "Parcourez les dossiers ci-dessous. Les fichiers chiffrés sont déchiffrés dans votre navigateur : votre clé n'en sort jamais.",
     "sections": "Rubriques",
     "sign_in": "Connectez-vous pour voir les rubriques disponibles."
   },
