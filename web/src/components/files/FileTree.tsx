@@ -30,6 +30,7 @@ const BADGES: Partial<Record<FileNodeType, [label: string, color: string]>> = {
   kicad_sch: ['SCH', 'text-blue-800'],
   kicad_pcb: ['PCB', 'text-green-800'],
   md: ['MD', 'text-ink-700'],
+  txt: ['TXT', 'text-ink-700'],
   // Pictures share one badge: their exact format does not matter to the reader.
   png: ['IMG', 'text-violet-700'],
   jpg: ['IMG', 'text-violet-700'],

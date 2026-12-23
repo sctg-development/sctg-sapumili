@@ -6,7 +6,7 @@ use crate::{hash::sha256_file, portal::Localized};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
@@ -39,6 +39,7 @@ pub const SUPPORTED_EXTENSIONS: &[(&str, FileKind)] = &[
     ("kicad_sch", FileKind::KicadSchematic),
     ("kicad_pcb", FileKind::KicadBoard),
     ("md", FileKind::Markdown),
+    ("txt", FileKind::Text),
     // Pictures, mostly for the Markdown pages that show them.
     ("png", FileKind::Png),
     ("jpg", FileKind::Jpeg),
@@ -92,6 +93,8 @@ pub enum FileKind {
     KicadBoard,
     /// Markdown pages.
     Markdown,
+    /// Plain text, such as a licence.
+    Text,
     /// PNG pictures.
     Png,
     /// JPEG pictures.
@@ -150,6 +153,7 @@ impl FileKind {
             Self::KicadSchematic => "kicad_sch",
             Self::KicadBoard => "kicad_pcb",
             Self::Markdown => "md",
+            Self::Text => "txt",
             Self::Png => "png",
             Self::Jpeg => "jpg",
             Self::Svg => "svg",
@@ -249,6 +253,51 @@ pub fn discover_source_files(
     Ok(files)
 }
 
+/// Counts the files that the site cannot show, by extension.
+///
+/// They are left out of the publication, which the publisher must learn: a missing manual
+/// is otherwise noticed by a reader, much later. Hidden files, such as `.DS_Store`, are
+/// expected to be missing. DWG plans have their own message, as they can be converted.
+///
+/// # Errors
+///
+/// Returns an error when a folder cannot be read.
+pub fn unsupported_formats(
+    root: &Path,
+    source_paths: &[PathBuf],
+) -> anyhow::Result<BTreeMap<String, usize>> {
+    let mut files = BTreeSet::new();
+    for folder in source_paths.iter().map(|path| root.join(path)) {
+        // Same rule as in `discover_source_files`: a missing folder is accepted.
+        if !folder.exists() {
+            continue;
+        }
+        let visible = |name: &std::ffi::OsStr| !name.to_string_lossy().starts_with('.');
+        // The folder itself is always visited, even when it is written `.`.
+        let entries = WalkDir::new(&folder)
+            .into_iter()
+            .filter_entry(|entry| entry.depth() == 0 || visible(entry.file_name()));
+        for entry in entries {
+            let entry = entry.with_context(|| format!("cannot walk {}", folder.display()))?;
+            if entry.file_type().is_file() && FileKind::from_path(entry.path()).is_none() {
+                // A set, because the same folder can be requested twice.
+                files.insert(entry.into_path());
+            }
+        }
+    }
+    let mut formats = BTreeMap::new();
+    for file in files {
+        let extension = file
+            .extension()
+            .map(|extension| format!(".{}", extension.to_string_lossy().to_lowercase()));
+        let format = extension.unwrap_or_else(|| "no extension".to_owned());
+        if format != ".dwg" {
+            *formats.entry(format).or_default() += 1;
+        }
+    }
+    Ok(formats)
+}
+
 /// Manifest node, serialized to the JSON shape read by the web viewer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -264,7 +313,7 @@ pub struct ManifestNode {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub description: Option<Localized>,
     /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`,
-    /// `kicad_sch`, `kicad_pcb`, `md`, `png`, `jpg`, `svg`, `webp`.
+    /// `kicad_sch`, `kicad_pcb`, `md`, `txt`, `png`, `jpg`, `svg`, `webp`.
     #[serde(rename = "type")]
     pub node_type: String,
     /// Child nodes for folders.
@@ -422,7 +471,7 @@ mod tests {
     fn maps_supported_extensions() {
         assert_eq!(FileKind::from_path("file.pdf"), Some(FileKind::Pdf));
         assert_eq!(FileKind::from_path("file.CPP"), Some(FileKind::Cpp));
-        assert_eq!(FileKind::from_path("file.txt"), None);
+        assert_eq!(FileKind::from_path("file.docx"), None);
     }
 
     #[test]

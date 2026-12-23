@@ -198,3 +198,30 @@ fn mistakes_publish_nothing() {
         assert!(!project.root().join("public").exists(), "{access}");
     }
 }
+
+/// A document left out must not go unnoticed until a reader looks for it.
+#[test]
+fn publishing_tells_which_formats_are_left_out() {
+    let project = Project::new(
+        &[
+            ("Manuals/guide.pdf", "a"),
+            // Same format, whatever the case of its extension.
+            ("Manuals/notes.docx", "b"),
+            ("Manuals/old.DOCX", "c"),
+            ("Manuals/README", "d"),
+            // Written by the system or by Git: nobody expects to see them on the site.
+            ("Manuals/.DS_Store", "e"),
+            ("Manuals/.git/config", "f"),
+        ],
+        // No group: the message does not depend on the readers.
+        "{ Manuals: public }",
+        &[],
+    );
+    // A single line, sorted, with nothing about the hidden files.
+    project
+        .publish()
+        .success()
+        .stderr(predicate::str::ends_with(
+            "not published: .docx (2), no extension (1)\n",
+        ));
+}

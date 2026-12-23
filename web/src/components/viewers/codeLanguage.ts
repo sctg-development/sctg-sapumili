@@ -24,6 +24,7 @@ const LANGUAGES: Partial<Record<FileNodeType, string>> = {
   xml: 'xml',
   vcxproj: 'xml',
   sln: 'plaintext',
+  txt: 'plaintext',
 }
 
 /**

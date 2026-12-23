@@ -1,5 +1,29 @@
 # Publishing
 
+This page goes from an empty folder to a site online. It takes one folder for your project,
+separate from the code of the viewer, so that you can update the viewer without touching
+your documents, and never commit a key with it.
+
+```text
+my-project/
+├── documents/    step 1
+├── portal/       step 2: titles, colours, and who reads what
+└── keys/         step 3: secret
+```
+
+## Install the tools
+
+You need Git, [Rust](https://rustup.rs) 1.91 or later and Node.js 24.
+
+```sh
+git clone https://github.com/sctg-development/sctg-sapumili.git
+cargo install --path sctg-sapumili/rencrypt --locked
+export VIEWER="$PWD/sctg-sapumili"
+```
+
+The commands below run from the folder of your project. `VIEWER` is the folder of the code:
+set it again in each new terminal.
+
 ## 1. Organize the documents
 
 The site follows the folders on the disk. No name is reserved in the code.
@@ -27,11 +51,11 @@ the same place in the other language folder.
 | Spreadsheet | `.xlsx` | Table, first 2000 rows of each sheet |
 | Page | `.md` | Formatted text, tables, pictures |
 | Picture | `.png`, `.jpg`, `.svg`, `.webp` | Picture |
-| Text | source code, `.json`, `.yaml`, `.toml`, `.xml`, `.html` | Code editor, read only |
+| Text | `.txt`, source code, `.json`, `.yaml`, `.toml`, `.xml`, `.html` | Code editor, read only |
 
 Run `rencrypt encrypt --help` for the options, and see
 [`demo/build.sh`](../demo/build.sh) for a complete example. Files of other formats are
-not published.
+not published: a warning counts them. Export office documents as PDF.
 
 ### DWG plans
 
@@ -73,8 +97,11 @@ reach the documents of the same section and language.
 
 ## 2. Choose who reads what
 
-Each document is either public or for one group of readers. Write it in the `access` part of
-the [`portal.yaml`](presentation.md) file of the project:
+Write the [presentation](presentation.md) of the project in `portal/`: at least a
+`portal.yaml` with a `title`, and a `home.en.md` for the home page.
+
+Each document is either public or for one group of readers. Write it in the
+`access` part of `portal.yaml`:
 
 ```yaml
 access:
@@ -117,11 +144,14 @@ replaced.
 
 ```sh
 rencrypt -v encrypt --root "$PWD/documents" --path . --keys "$PWD/keys" \
-  --portal "$PWD/portal/portal.yaml" --output "$PWD/web/public"
+  --portal "$PWD/portal/portal.yaml" --output "$VIEWER/web/public"
 ```
 
 Relative paths start from `--root`, hence the full paths. The root must be the folder that
 contains the sections, otherwise the site shows a single section with everything in it.
+
+The output is the `web/public` folder of the viewer, which also holds a few files of its own.
+The documents of the previous publication are removed from it, those of another project too.
 
 With `-v`, the command prints the number of documents of each group: read it before going
 further. Add `--dry-run` to see everything that would be published without writing.
@@ -129,22 +159,38 @@ further. Add `--dry-run` to see everything that would be published without writi
 To check the result, restore what one reader can open:
 
 ```sh
-rencrypt -v decrypt --input web/public --keys-private keys/private/customers \
+rencrypt -v decrypt --input "$VIEWER/web/public" --keys-private keys/private/customers \
   --decrypted-dir /tmp/check
 ```
+
+This folder contains readable documents: delete it afterwards.
 
 ## 5. Build and host
 
 ```sh
-cd web && npm ci --ignore-scripts && npm run build
+export PORTAL_DIR="$PWD/portal"
+cd "$VIEWER/web"
+npm ci --ignore-scripts
+npm run build
+npm run preview            # to look at the result on your computer
 ```
+
+**Do not forget `PORTAL_DIR`.** Without it, the site has the titles of the viewer instead of
+yours.
 
 If the site is in a sub-folder of its host, give it with slashes at both ends:
 `BASE_PATH=/documents/ npm run build`.
 
 Never use `npm run build:demo` for a real site: it publishes private keys.
 
-Publish the whole `web/dist` folder, replacing the previous one, on any static host. The host must answer unknown addresses
-with `index.html`; Cloudflare Pages does it by default and also reads the
-[`_headers`](../web/public/_headers) file. On GitHub Pages,
-copy `index.html` to `404.html`, as done in [`ci.yml`](../.github/workflows/ci.yml).
+Publish the whole `$VIEWER/web/dist` folder, replacing the previous one, on any static host.
+The host must answer unknown addresses with `index.html`; Cloudflare Pages does it by default
+and also reads the [`_headers`](../web/public/_headers) file. On GitHub Pages, copy `index.html` to `404.html`, as done in [`ci.yml`](../.github/workflows/ci.yml).
+
+[`_headers`](../web/public/_headers) also asks search engines to ignore the site. Remove the
+`X-Robots-Tag` line to appear in their results.
+
+## 6. Publish a change
+
+Change the documents, `portal.yaml` or the keys, then repeat steps 4 and 5. To update the
+viewer, run `git pull` in its folder, then `cargo install` again, before these steps.

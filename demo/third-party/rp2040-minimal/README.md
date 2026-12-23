@@ -12,4 +12,5 @@ This board is **not** part of the ᓴᐳᒥᓕ project, and its licence does not
 It is shown here to demonstrate the KiCad viewer. Raspberry Pi has no link with this site.
 
 - [Schematic](KiCAD_Board_3_Minimal_Full_RP2040.kicad_sch)
+- [Licence](LICENSE.txt)
 - [Board](KiCAD_Board_3_Minimal_Full_RP2040.kicad_pcb)

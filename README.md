@@ -26,13 +26,16 @@ An optional [AI assistant](docs/ai.md) explains source code, with the own key of
 [**Open the demonstration**](https://sctg-development.github.io/sctg-sapumili/): plans, a
 circuit board, a spreadsheet, manuals and source code in several languages. Everything is
 invented, except [one KiCad board](demo/third-party/rp2040-minimal/README.md) published by
-Raspberry Pi Press under an open licence. Some documents are encrypted. The page gives you two public test keys, which open different documents.
+Raspberry Pi Press under an open licence. Some documents are encrypted. The page gives you two
+public test keys, which open different documents.
 
 ## Try it on your computer
 
-You need Rust, Node.js 24 and Python 3.
+You need Git, [Rust](https://rustup.rs) 1.91 or later, Node.js 24 and Python 3.
 
 ```sh
+git clone https://github.com/sctg-development/sctg-sapumili.git
+cd sctg-sapumili
 sh demo/build.sh          # invents documents and encrypts them
 cd web
 npm ci --ignore-scripts
@@ -40,6 +43,8 @@ npm run dev:demo
 ```
 
 Open the address shown, then sign in with one of the two buttons of the demonstration.
+
+To publish your own documents, follow [the manual](docs/publishing.md).
 
 ## Status
 

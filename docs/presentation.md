@@ -49,5 +49,5 @@ missing logo, primary colour too light for a white text.
 
 ```sh
 rencrypt encrypt --portal "$PWD/portal/portal.yaml" ...   # other options: see Publishing
-cd web && PORTAL_DIR=/path/to/my-project/portal npm run build
+cd "$VIEWER/web" && PORTAL_DIR=/path/to/my-project/portal npm run build
 ```

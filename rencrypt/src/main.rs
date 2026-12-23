@@ -9,7 +9,7 @@ use clap::Parser;
 use rencrypt::{
     access,
     cli::{Cli, Command},
-    convert, keys, manifest,
+    convert, file_tree, keys, manifest,
 };
 
 /// Runs the requested command. An error is printed with its causes and gives a
@@ -67,6 +67,20 @@ fn main() -> anyhow::Result<()> {
                 eprintln!(
                     "warning: {} is not published, see `convert-plans`",
                     path.display()
+                );
+            }
+            // One line for all of them: a folder of source code can hold hundreds.
+            let formats = file_tree::unsupported_formats(&args.root, &args.paths)?;
+            // Not an error: a project often keeps office files next to the exported PDF.
+            if !formats.is_empty() {
+                // The count shows whether one file was forgotten or a whole folder.
+                let list: Vec<_> = formats
+                    .iter()
+                    .map(|(format, count)| format!("{format} ({count})"))
+                    .collect();
+                eprintln!(
+                    "warning: files in formats that the site cannot show are not published: {}",
+                    list.join(", ")
                 );
             }
             // Convert first, so that the library never sees command line types.
