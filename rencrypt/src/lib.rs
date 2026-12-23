@@ -12,6 +12,7 @@ pub mod cli;
 pub mod code_index;
 pub mod convert;
 pub mod file_tree;
+pub mod groups;
 pub mod hash;
 pub mod keys;
 pub mod manifest;

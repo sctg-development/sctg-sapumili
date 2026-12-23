@@ -33,10 +33,12 @@ fn generate_keys_writes_one_folder_per_group() {
         assert!(project.root().join("keys").join(file).exists(), "{file}");
     }
     // Readers already have the first key: replacing it would lock them out.
-    project
-        .run(&["generate-keys", "--group=staff"])
-        .failure()
-        .stderr(predicate::str::contains("already exists"));
+    let first = project.root().join("keys/private/staff/user001.key");
+    let before = fs::read(&first).unwrap();
+    project.run(&["generate-keys", "--group=staff"]).success();
+    assert_eq!(before, fs::read(&first).unwrap());
+    // The new reader gets the next number.
+    assert!(first.with_file_name("user002.key").exists());
 }
 
 /// The main promise of the tool: without a key, nothing private can be read or guessed.
@@ -80,8 +82,8 @@ fn a_group_cannot_read_another_one() {
     for private in ["repair", "internal", "Source", "staff"] {
         assert!(!json.contains(private), "{private} is visible");
     }
-    // Trying every file, and not only those of the list: customers open their list and
-    // their plan, nothing else.
+    // Trying every file, and not only those of the list: customers open their keyring, their
+    // list and their plan, nothing else.
     let opened = project
         .published()
         .iter()
@@ -89,7 +91,7 @@ fn a_group_cannot_read_another_one() {
         .filter(|path| path.starts_with("encrypted/"))
         .filter(|path| project.open(path, "customers").is_some())
         .count();
-    assert_eq!(opened, 2);
+    assert_eq!(opened, 3);
 }
 
 /// Full round trip: the original names and folders must come back, and no more.
@@ -101,7 +103,7 @@ fn decrypt_restores_what_a_key_can_open() {
         .restore("staff")
         .success()
         .stdout(predicate::str::contains(
-            "restored 1 public and 2 encrypted document(s), 1 of 2 group(s)",
+            "restored 1 public and 2 encrypted document(s), 1 group(s)",
         ));
     // The first number would be 0 if public files needed a key.
     let plain = project.root().join("plain/Manuals");
@@ -146,6 +148,44 @@ fn a_change_of_keys_encrypts_the_group_again() {
     assert_eq!(before.len(), after.len());
     // And the new key really opens the new files.
     project.restore("staff").success();
+}
+
+/// Adding someone must be quick, whatever the number of documents.
+#[test]
+fn a_new_reader_does_not_encrypt_the_documents_again() {
+    let project = garden();
+    project.publish().success();
+    let before = project.published();
+    // The first key belongs to the customers: this person now has both rights.
+    fs::copy(
+        project.root().join("keys/public/customers/user001.pub"),
+        project.root().join("keys/public/staff/friend.pub"),
+    )
+    .unwrap();
+    project.publish().success();
+
+    // Lists hold the date and keyrings name the lists, so both change: two of each. All the
+    // other private files, and the public ones, are kept.
+    let kept = before.intersection(&project.published()).count();
+    assert_eq!(kept, before.len() - 4);
+    assert_eq!(project.group_lists("customers").len(), 2);
+}
+
+/// A key that can be broken one day would weaken the whole group, so nothing is written.
+#[test]
+fn keys_of_the_old_format_are_refused() {
+    let project = garden();
+    // Example of the AGE specification.
+    let old = "age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj";
+    // Next to a valid key: one good reader must not hide the problem.
+    project.write("keys/public/customers/old.pub", old);
+    project
+        .publish()
+        .failure()
+        // The group tells the publisher where to look for the file.
+        .stderr(predicate::str::contains("group \"customers\""))
+        .stderr(predicate::str::contains("old format"));
+    assert!(!project.root().join("public").exists());
 }
 
 /// A document that becomes private must disappear from the public part.

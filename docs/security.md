@@ -3,15 +3,22 @@
 ## What is protected
 
 Every document of a group, with its name, folder and section title, is encrypted with
-[AGE](https://age-encryption.org) (X25519) before it leaves the computer of the publisher.
-Only the keys of this group open it.
+[AGE](https://age-encryption.org) before it leaves the computer of the publisher. Only the
+readers of this group can open it.
+
+The keys combine X25519 with ML-KEM-768, a method that resists quantum computers. This matters
+for a public site: anyone can copy the encrypted files today and try to open them in twenty
+years. Keys of the previous format are refused.
 
 | Without a key, or with the key of another group | |
 |---|---|
 | Public documents, and the public texts of `portal.yaml` | visible |
 | Contents, names, folders, titles and symbols of private documents | hidden |
 | Names of the groups | hidden |
-| Number of groups, number of readers of each file, sizes, dates | **visible** |
+| Number of readers, number of different sets of rights, sizes, dates | **visible** |
+
+Documents are encrypted for the key of their group. Readers receive the keys of their groups in a
+*keyring*, encrypted for the key of each of them.
 
 Names of encrypted files are computed from the content, the keys of the group and a secret
 kept in `keys/names.secret`. Someone who already has a document cannot check whether it is
@@ -22,7 +29,7 @@ that matches nothing, a group without a key.
 
 In the browser:
 
-- the private key stays in memory. Signing out or reloading the page forgets it;
+- the private key and those of the groups stay in memory. Signing out or reloading the page forgets it;
 - only encrypted files are kept on the disk, and the reader can disable or erase them;
 - pages cannot contain HTML, and SVG pictures are shown in a way that never runs their
   scripts;

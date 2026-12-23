@@ -2,7 +2,7 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 /** Opens each format of the demonstration, as a reader would do. */
 import { expect, test as base, type Page } from '@playwright/test'
-import { generateX25519Identity } from 'age-encryption'
+import { generateHybridIdentity } from 'age-encryption'
 import { readFileSync } from 'node:fs'
 
 /** Reads a public test key. These keys only open invented documents. */
@@ -112,8 +112,12 @@ test('each key opens the documents of its group', async ({ page }) => {
 test('a key of another site is refused', async ({ page }) => {
   await page.goto('')
   await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
+  // Key of an older version of the tool: the reader must learn that a new one is needed.
+  await page.getByLabel('Private Key').fill('AGE-SECRET-KEY-1INVENTED')
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toContainText('old format')
   // Valid key, created for this test: it has never opened anything.
-  await page.getByLabel('Private Key').fill(await generateX25519Identity())
+  await page.getByLabel('Private Key').fill(await generateHybridIdentity())
   await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click()
   // No server checks the key: the page finds out by itself.
   await expect(page.getByRole('alert')).toContainText('opens nothing')

@@ -2,8 +2,8 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 //! AGE key generation and loading.
 
-use crate::naming::write_secret_file;
-use age::{secrecy::ExposeSecret, x25519};
+use crate::{age_crypto::parse_identity, naming::write_secret_file};
+use age::{pq, secrecy::ExposeSecret};
 use anyhow::{Context, anyhow};
 use std::{
     fs,
@@ -49,25 +49,28 @@ pub struct GeneratedKey {
     pub public_key: String,
 }
 
-/// Generates AGE X25519 key pairs in memory.
+/// Generates AGE key pairs in memory, in the format that resists quantum computers.
 ///
 /// # Examples
 ///
 /// ```
-/// let keys = rencrypt::keys::generate_key_pairs(2);
+/// let keys = rencrypt::keys::generate_key_pairs(1, 2);
 /// assert_eq!(keys.len(), 2);
 /// assert_eq!(keys[0].user, "user001");
-/// assert!(keys[0].public_key.starts_with("age1"));
+/// assert!(keys[0].public_key.starts_with("age1pq1"));
 /// ```
 ///
 /// Names are numbered, not taken from people: the list of public keys can be seen by
 /// anyone with access to the project, who should not learn who the readers are.
-pub fn generate_key_pairs(count: usize) -> Vec<GeneratedKey> {
+///
+/// `first` is the number of the first one.
+pub fn generate_key_pairs(first: usize, count: usize) -> Vec<GeneratedKey> {
     // Equal widths keep the files sorted by number in every file manager.
-    let width = count.max(1).to_string().len().max(3);
-    (1..=count)
+    let last = first + count;
+    let width = (last - 1).to_string().len().max(3);
+    (first..last)
         .map(|index| {
-            let identity = x25519::Identity::generate();
+            let identity = pq::Identity::generate();
             GeneratedKey {
                 user: format!("user{index:0width$}"),
                 // `age` protects the secret against accidental printing; it has to be
@@ -83,8 +86,9 @@ pub fn generate_key_pairs(count: usize) -> Vec<GeneratedKey> {
 ///
 /// # Errors
 ///
-/// Returns an error when `count` is zero, or when a key of the same name exists: a
-/// replaced key is lost for ever, and its reader is locked out.
+/// Returns an error when `count` is zero, or when a folder cannot be read or written. The
+/// numbers continue after the existing keys, which are never replaced: a replaced key is lost
+/// for ever, and its reader is locked out.
 pub fn write_key_pairs(dirs: &KeyDirectories, count: usize) -> anyhow::Result<Vec<GeneratedKey>> {
     if count == 0 {
         return Err(anyhow!("key count must be greater than zero"));
@@ -95,7 +99,7 @@ pub fn write_key_pairs(dirs: &KeyDirectories, count: usize) -> anyhow::Result<Ve
     fs::create_dir_all(&dirs.public)
         .with_context(|| format!("cannot create {}", dirs.public.display()))?;
 
-    let pairs = generate_key_pairs(count);
+    let pairs = generate_key_pairs(next_number(dirs)?, count);
     for pair in &pairs {
         write_secret_file(
             &dirs.private.join(format!("{}.key", pair.user)),
@@ -111,6 +115,29 @@ pub fn write_key_pairs(dirs: &KeyDirectories, count: usize) -> anyhow::Result<Ve
     }
 
     Ok(pairs)
+}
+
+/// Number that follows those of the existing keys.
+///
+/// Both folders count: the private key is often moved once it is given, and the public one is
+/// deleted when a reader leaves. Their number must not come back for someone else.
+fn next_number(dirs: &KeyDirectories) -> anyhow::Result<usize> {
+    let mut last = 0;
+    for folder in [&dirs.private, &dirs.public] {
+        let entries =
+            fs::read_dir(folder).with_context(|| format!("cannot read {}", folder.display()))?;
+        for entry in entries {
+            let path = entry
+                .with_context(|| format!("cannot list {}", folder.display()))?
+                .path();
+            // Files with another name, such as one named after a person, have no number.
+            let number = path
+                .file_stem()
+                .and_then(|name| name.to_str()?.strip_prefix("user")?.parse().ok());
+            last = last.max(number.unwrap_or(0));
+        }
+    }
+    Ok(last + 1)
 }
 
 /// Checks that every public key is in the folder of a group.
@@ -190,7 +217,7 @@ pub fn load_public_keys(public_dir: &Path) -> anyhow::Result<Vec<String>> {
 ///
 /// Returns an error when the directory is unreadable, holds no key, or holds a
 /// malformed one.
-pub fn load_private_identities(private_dir: &Path) -> anyhow::Result<Vec<x25519::Identity>> {
+pub fn load_private_identities(private_dir: &Path) -> anyhow::Result<Vec<pq::Identity>> {
     let mut files = fs::read_dir(private_dir)
         .with_context(|| format!("cannot read {}", private_dir.display()))?
         .collect::<Result<Vec<_>, _>>()
@@ -223,16 +250,14 @@ pub fn load_private_identities(private_dir: &Path) -> anyhow::Result<Vec<x25519:
 }
 
 /// Extracts the secret key from a file, ignoring its comment lines.
-fn parse_private_identity(content: &str) -> anyhow::Result<x25519::Identity> {
+fn parse_private_identity(content: &str) -> anyhow::Result<pq::Identity> {
     let key = content
         .lines()
         .map(str::trim)
         .find(|line| line.starts_with("AGE-SECRET-KEY-"))
         .ok_or_else(|| anyhow!("missing AGE-SECRET-KEY entry"))?;
 
-    // The message must not include `key`: it is a secret and logs are kept.
-    key.parse::<x25519::Identity>()
-        .map_err(|err| anyhow!("invalid AGE private key: {err}"))
+    parse_identity(key)
 }
 
 #[cfg(test)]
@@ -245,7 +270,7 @@ mod tests {
     /// Three digits even for two users, so that adding readers never renames files.
     #[test]
     fn generated_names_keep_three_digits_for_small_sets() {
-        let keys = generate_key_pairs(2);
+        let keys = generate_key_pairs(1, 2);
 
         assert_eq!(keys[0].user, "user001");
         assert_eq!(keys[1].user, "user002");
@@ -271,7 +296,9 @@ mod tests {
         let dirs = KeyDirectories::from_root(temp.path());
         write_key_pairs(&dirs, 1).unwrap();
         let key = std::fs::read(dirs.private.join("user001.key")).unwrap();
-        assert!(write_key_pairs(&dirs, 1).is_err());
+        // The reader left: this number must not be given to someone else.
+        std::fs::remove_file(dirs.public.join("user001.pub")).unwrap();
+        assert_eq!(write_key_pairs(&dirs, 1).unwrap()[0].user, "user002");
         assert_eq!(
             key,
             std::fs::read(dirs.private.join("user001.key")).unwrap()

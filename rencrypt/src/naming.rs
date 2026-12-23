@@ -8,7 +8,6 @@
 //! therefore mixed with a secret that never leaves the computer of the publisher.
 
 use crate::hash::sha256_reader;
-use age::x25519::Recipient;
 use anyhow::{Context, bail};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -68,11 +67,11 @@ impl NameSecret {
 
     /// Prepares the names of one group.
     ///
-    /// The keys of the readers are part of the names. When a key is added or removed, all
-    /// the names of the group change: its files are encrypted again, and the old ones are
-    /// removed like any file that is no longer used.
-    pub fn for_group(&self, group: &str, recipients: &[Recipient]) -> GroupNames {
-        let mut keys: Vec<String> = recipients.iter().map(ToString::to_string).collect();
+    /// The public keys that open the files are part of the names. When one of them changes,
+    /// all the names change: the files are encrypted again, and the old ones are removed
+    /// like any file that is no longer used.
+    pub fn for_group(&self, group: &str, keys: &[String]) -> GroupNames {
+        let mut keys = keys.to_vec();
         // The order of the key files does not change who can read.
         keys.sort();
         keys.dedup();
@@ -137,18 +136,28 @@ pub fn write_secret_file(path: &Path, content: &str) -> anyhow::Result<()> {
     }
 }
 
+/// Replaces a secret file, which stays complete and protected at every moment.
+///
+/// # Errors
+///
+/// Returns an error when the folder cannot be written.
+pub fn replace_secret_file(path: &Path, content: &str) -> anyhow::Result<()> {
+    let temporary = path.with_extension("tmp");
+    // Left by a run that was stopped. A missing file is the normal case.
+    let _ = fs::remove_file(&temporary);
+    write_secret_file(&temporary, content)?;
+    fs::rename(&temporary, path).with_context(|| format!("cannot replace {}", path.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::NameSecret;
-    use age::x25519::Identity;
 
     #[test]
     fn names_depend_on_the_secret_the_group_and_the_keys() {
         let secret = NameSecret::random().unwrap();
-        let (first, second) = (
-            Identity::generate().to_public(),
-            Identity::generate().to_public(),
-        );
+        // Any text is accepted: the names do not depend on the format of the keys.
+        let (first, second) = ("key one".to_owned(), "key two".to_owned());
         let both = [first.clone(), second.clone()];
         let name = secret.for_group("staff", &both).name("abc");
 

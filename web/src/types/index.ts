@@ -41,12 +41,23 @@ export interface Manifest {
   tree: FileNode[]
   /** Location of each chunk of the symbol index, by virtual name. */
   codeIndexes?: Record<string, string>
-  /** Encrypted lists of the groups. Only in the public list. */
-  groups?: string[]
+  /** Files that give the keys of the groups to the readers. Only in the public list. */
+  keyrings?: string[]
   /** Rank of the sections that this group can see. Only in the lists of the groups. */
   sectionOrder?: Record<string, number>
   /** True when the documents of this list must not be sent to an AI service. */
   aiDenied?: boolean
+}
+
+/** Decrypted keyring: what the readers who share the same rights can open. */
+export interface Keyring {
+  /** Key of each group, and path of its encrypted list. */
+  groups: { key: string; list: string }[]
+}
+
+/** Decrypted list of a group, with the key that opens all its files. */
+export interface GroupList extends Manifest {
+  key: string
 }
 
 /** Everything that the reader can open, gathered from one or more lists. */
@@ -54,6 +65,8 @@ export interface FileTree {
   tree: FileNode[]
   /** A chunk can exist in several lists, each with the symbols of its own files. */
   codeIndexes: Record<string, string[]>
+  /** Key of each encrypted file, by path. It must never be stored nor sent. */
+  keys: ReadonlyMap<string, string>
   /** Paths of the documents that must not be sent to an AI service. */
   aiDenied: ReadonlySet<string>
 }
@@ -61,7 +74,7 @@ export interface FileTree {
 /** Identity of the reader. It must never be written to disk nor sent anywhere. */
 export interface AuthSession {
   username: string
-  /** AGE identity, starting with `AGE-SECRET-KEY-1`. */
+  /** AGE identity, starting with `AGE-SECRET-KEY-PQ-1`. */
   privateKey: string
 }
 

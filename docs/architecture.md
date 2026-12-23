@@ -21,11 +21,21 @@ documents + portal.yaml ──► rencrypt ──► files.json        public li
 
 Both test suites use the same examples of symbol prefixes, to notice a divergence.
 
-### One list per group
+### Keyrings, then one list per group
 
-`files.json` holds the public documents and the paths of the encrypted lists. It does not say
-which list belongs to whom, so the browser tries each of them with the key of the reader,
-then `lib/library.ts` merges those that open. Each list has its own symbol index: a common one
+```text
+key of the reader ──► keyring ──► key and list of each group ──► documents
+```
+
+`files.json` holds the public documents and the paths of the keyrings. Readers with the same
+rights share a keyring (`groups.rs`). The site does not say which one is for whom, so the browser
+tries its key on each of them. `lib/library.ts` then merges the lists of the groups.
+
+Documents are not encrypted for each reader, because a post-quantum key adds about 1.5 kB per
+reader to a file, and takes a few milliseconds to try. With a hundred readers, the site would be
+several times larger.
+
+Each list has its own symbol index: a common one
 would reveal function names to other groups.
 
 A list only names the sections that its readers can see. `sectionOrder` gives a rank
@@ -37,10 +47,11 @@ numbers: a gap does not mean that a section of another group is hidden there.
 | File | Name |
 |---|---|
 | Public | SHA-256 of the content |
-| Encrypted | HMAC-SHA-256 of the group, its public keys and the content, with `names.secret` |
+| Encrypted | HMAC-SHA-256 of the group, its public key and the content, with `names.secret` |
 
-A file that exists is therefore always up to date, and is not written again. Changing the
-keys of a group changes its names, so its files are encrypted again. After writing the new
+A file that exists is therefore always up to date, and is not written again. The key
+of the group is a part of the name. It changes when a reader leaves, and all the files of the
+group are then encrypted again. After writing the new
 `files.json`, `rencrypt` removes the files that it no longer names. It only removes names of
 its own form.
 

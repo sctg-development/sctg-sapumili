@@ -30,16 +30,20 @@ pub const SUPPORTED_EXTENSIONS: &[(&str, FileKind)] = &[
     ("json", FileKind::Json),
     ("sln", FileKind::Sln),
     ("vcxproj", FileKind::Vcxproj),
+    // Older formats, shown in the same way as the current ones.
+    ("vcproj", FileKind::Vcxproj),
     ("html", FileKind::Html),
     ("htm", FileKind::Html),
     ("xml", FileKind::Xml),
     // A double extension: a plain `.zip` could hold anything and has no viewer.
     ("gerber.zip", FileKind::GerberZip),
     ("xlsx", FileKind::Xlsx),
+    ("xls", FileKind::Xlsx),
     ("kicad_sch", FileKind::KicadSchematic),
     ("kicad_pcb", FileKind::KicadBoard),
     ("md", FileKind::Markdown),
     ("txt", FileKind::Text),
+    ("ini", FileKind::Text),
     // Pictures, mostly for the Markdown pages that show them.
     ("png", FileKind::Png),
     ("jpg", FileKind::Jpeg),
@@ -471,6 +475,7 @@ mod tests {
     fn maps_supported_extensions() {
         assert_eq!(FileKind::from_path("file.pdf"), Some(FileKind::Pdf));
         assert_eq!(FileKind::from_path("file.CPP"), Some(FileKind::Cpp));
+        assert_eq!(FileKind::from_path("file.xls"), Some(FileKind::Xlsx));
         assert_eq!(FileKind::from_path("file.docx"), None);
     }
 

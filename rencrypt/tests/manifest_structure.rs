@@ -37,7 +37,7 @@ fn list_mirrors_the_folders_on_disk() {
     assert_eq!(plate.name, "plate");
     assert_eq!(plate.children[0].lang.as_deref(), Some("zh"));
     // Without groups, the site needs no key: the viewer then hides the sign-in.
-    assert!(list.groups.is_empty());
+    assert!(list.keyrings.is_empty());
 }
 
 /// A reader gets two lists, public and private, that the viewer must be able to merge.

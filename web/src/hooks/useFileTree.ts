@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mergeManifests } from '../lib/library'
 import { ageDecrypt, fetchBytes, isWrongKey } from '../services/ageDecrypt'
-import type { FileTree, Manifest } from '../types'
+import type { FileTree, GroupList, Keyring, Manifest } from '../types'
 
 /** Public list written by `rencrypt encrypt`. It leads to everything else. */
 const PUBLIC_LIST = 'files.json'
 
 /** Format understood by this viewer. */
-const SUPPORTED_VERSION = 2
+const SUPPORTED_VERSION = 3
 
 /** Result of {@link useFileTree}. */
 export interface FileTreeState {
@@ -60,7 +60,11 @@ function useDownload<T>(request: string | null, run: () => Promise<T>) {
       (value) => finish(value, null),
       (error: unknown) => finish(null, error instanceof Error ? error.message : String(error))
     )
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      // Signing out must also forget the keys of the groups, which are in the lists.
+      setOutcome(null)
+    }
   }, [request, run])
   const current = outcome?.request === request ? outcome : null
   return { value: current?.value ?? null, error: current?.error ?? null, loading: request !== null && !current }
@@ -69,7 +73,8 @@ function useDownload<T>(request: string | null, run: () => Promise<T>) {
 /**
  * Downloads the list of public documents, then those that the key can open.
  *
- * The site does not say which list belongs to which group, so each one is tried.
+ * The site does not say which keyring is for whom, so each one is tried. The right one gives
+ * the key and the list of each group.
  *
  * @param privateKey - Identity of the reader, or `null` before the sign-in.
  */
@@ -81,32 +86,34 @@ export function useFileTree(privateKey: string | null): FileTreeState {
   const library = open.value
 
   const loadPrivate = useCallback(async () => {
-    const lists = await Promise.all((library?.groups ?? []).map(async (path) => {
+    const rings = await Promise.all((library?.keyrings ?? []).map(async (path) => {
       const bytes = await fetchBytes(path)
       try {
-        return parseList(await ageDecrypt(bytes, privateKey ?? ''))
+        return JSON.parse(new TextDecoder().decode(await ageDecrypt(bytes, privateKey ?? ''))) as Keyring
       } catch (error) {
-        // The list of another group. Any other problem must be reported.
+        // The keyring of other readers. Any other problem must be reported.
         if (isWrongKey(error)) return null
         throw error
       }
     }))
-    return lists.filter((list) => list !== null)
+    return Promise.all(rings.flatMap((ring) => ring?.groups ?? []).map(async ({ key, list }): Promise<GroupList> =>
+      // From here on, a refusal means a damaged site: the keyring gave the right key.
+      ({ ...parseList(await ageDecrypt(await fetchBytes(list), key)), key })))
   }, [library, privateKey])
   // A site without private part ignores the key.
-  const wanted = library?.groups?.length && privateKey !== null
+  const wanted = library?.keyrings?.length && privateKey !== null
   const locked = useDownload(wanted ? `${revision}:${library.generated}:${privateKey}` : null, loadPrivate)
 
   const reload = useCallback(() => setRevision((value) => value + 1), [])
   const lists = locked.value
-  const tree = useMemo(() => (library ? mergeManifests([library, ...(lists ?? [])]) : null), [library, lists])
+  const tree = useMemo(() => (library ? mergeManifests(library, lists ?? []) : null), [library, lists])
 
   return useMemo(() => ({
     tree,
     loading: open.loading || locked.loading,
     error: open.error ?? locked.error,
     wrongKey: lists?.length === 0,
-    hasPrivatePart: Boolean(library?.groups?.length),
+    hasPrivatePart: Boolean(library?.keyrings?.length),
     reload,
   }), [tree, open.loading, open.error, locked.loading, locked.error, lists, library, reload])
 }

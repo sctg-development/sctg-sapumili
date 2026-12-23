@@ -5,7 +5,12 @@
 #![allow(dead_code)]
 
 use assert_cmd::{Command, assert::Assert};
-use rencrypt::{age_crypto::decrypt_bytes, keys::load_private_identities, manifest::Manifest};
+use rencrypt::{
+    age_crypto::{decrypt_bytes, parse_identity},
+    groups::Keyring,
+    keys::load_private_identities,
+    manifest::Manifest,
+};
 use std::{collections::BTreeSet, fs, path::Path};
 use tempfile::TempDir;
 
@@ -83,24 +88,46 @@ impl Project {
         serde_json::from_slice(&fs::read(self.root().join("public/files.json")).unwrap()).unwrap()
     }
 
-    /// Reads the lists that the key of a group opens.
-    pub fn group_lists(&self, group: &str) -> Vec<Manifest> {
+    /// Reads the keyrings that the key of a reader opens.
+    pub fn keyrings(&self, group: &str) -> Vec<Keyring> {
+        let keys = load_private_identities(&self.root().join("keys/private").join(group)).unwrap();
         self.public_list()
-            .groups
+            .keyrings
             .iter()
-            // Lists of other groups are skipped, as the browser does.
-            .filter_map(|path| self.open(path, group))
+            // Keyrings of other readers are skipped, as the browser does.
+            .filter_map(|path| decrypt_bytes(&self.read(path), &keys).ok())
+            // What opens must be readable: anything else is a bug of the tool.
+            .map(|json| serde_json::from_slice(&json).unwrap())
+            .collect()
+    }
+
+    /// Reads the lists that the key of a reader opens.
+    pub fn group_lists(&self, group: &str) -> Vec<Manifest> {
+        self.keyrings(group)
+            .iter()
+            // One key opens one keyring, which can hold several groups.
+            .flat_map(|keyring| &keyring.groups)
+            .map(|entry| self.open(&entry.list, group).unwrap())
             // A list that opens must also be readable.
             .map(|json| serde_json::from_slice(&json).unwrap())
             .collect()
     }
 
-    /// Opens a published file with the key of a group, or gives `None` when refused.
+    /// Reads a published file as it is.
+    fn read(&self, path: &str) -> Vec<u8> {
+        fs::read(self.root().join("public").join(path)).unwrap()
+    }
+
+    /// Opens a published file with everything that a reader knows, or gives `None`.
     pub fn open(&self, path: &str, group: &str) -> Option<Vec<u8>> {
-        let keys = self.root().join("keys/private").join(group);
-        let bytes = fs::read(self.root().join("public").join(path)).unwrap();
-        // With the library itself, so that the test follows the same steps as a reader.
-        decrypt_bytes(&bytes, &load_private_identities(&keys).unwrap()).ok()
+        let own = self.root().join("keys/private").join(group);
+        // Their own key, then all those that it gives: a reader could try them everywhere.
+        let mut keys = load_private_identities(&own).unwrap();
+        for entry in self.keyrings(group).iter().flat_map(|ring| &ring.groups) {
+            // The same text as the browser receives.
+            keys.push(parse_identity(&entry.key).unwrap());
+        }
+        decrypt_bytes(&self.read(path), &keys).ok()
     }
 
     /// Paths of all the published files, relative to the output folder.

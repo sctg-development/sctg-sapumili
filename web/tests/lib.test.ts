@@ -9,8 +9,9 @@ import zh from '../src/i18n/locales/zh.json'
 import { mergeManifests } from '../src/lib/library'
 import { findSymbol, hashFromPath, symbolPrefix, type SymbolLocation } from '../src/lib/codeIndex'
 import { JumpHistory } from '../src/lib/history'
+import { decodeText } from '../src/lib/text'
 import { findCounterpart, flattenNodes, sanitizeZipSegment, sectionLanguages, sectionNodes, zipEntryPath } from '../src/lib/tree'
-import type { FileNode, Manifest } from '../src/types'
+import type { FileNode, GroupList, Manifest } from '../src/types'
 
 /** Section available in two languages, with the same document in both. */
 // Same shape as in the manifest written by `rencrypt`.
@@ -21,6 +22,18 @@ const section: FileNode = {
     children: [{ id: `${lang}_guide`, name: 'guide.pdf', type: 'pdf', path: `encrypted/${lang}.age`, lang }],
   })),
 }
+
+describe('decodeText', () => {
+  it('reads the encodings of old sources', () => {
+    // The same letter, as written by three generations of tools.
+    expect(decodeText(new Uint8Array([0xc3, 0xa9]))).toBe('é')
+    // No UTF-8 text can hold this byte alone.
+    expect(decodeText(new Uint8Array([0xe9, 0x20]))).toBe('é ')
+    // The first two bytes are a mark, which must not be shown.
+    expect(decodeText(new Uint8Array([0xff, 0xfe, 0xe9, 0x00]))).toBe('é')
+    expect(decodeText(new Uint8Array([0xfe, 0xff, 0x00, 0xe9]))).toBe('é')
+  })
+})
 
 describe('tree', () => {
   it('finds the languages and the content of a section', () => {
@@ -129,13 +142,14 @@ describe('translations', () => {
 
 describe('mergeManifests', () => {
   /** List with the given sections, each holding one file named after the list. */
-  const list = (name: string, folders: string[], sectionOrder?: Record<string, number>): Manifest => ({
+  const list = (name: string, folders: string[], sectionOrder?: Record<string, number>): GroupList => ({
+    key: `key of ${name}`,
     // Smallest list accepted by the types; the real ones are tested with the hook.
-    version: 2,
+    version: 3,
     generated: '',
     tree: folders.map((folder) => ({
       id: folder, name: folder, type: 'folder',
-      children: [{ id: `${folder}_${name}`, name: `${name}.pdf`, type: 'pdf' }],
+      children: [{ id: `${folder}_${name}`, name: `${name}.pdf`, type: 'pdf', path: `${folder}/${name}` }],
     })),
     // The same chunk name in every list, as when all have a symbol starting with "pu".
     codeIndexes: { 'index_pu.json': name },
@@ -143,12 +157,14 @@ describe('mergeManifests', () => {
   })
 
   it('gathers a folder split between several lists', () => {
-    const merged = mergeManifests([list('public', ['Docs']), list('staff', ['Docs'])])
+    const merged = mergeManifests(list('public', ['Docs']), [list('staff', ['Docs'])])
     // One folder for the reader, whatever the number of lists.
     expect(merged.tree).toHaveLength(1)
     expect(merged.tree[0].children?.map((file) => file.name)).toEqual(['public.pdf', 'staff.pdf'])
     // Symbols of both lists must be found, so no chunk replaces another.
     expect(merged.codeIndexes['index_pu.json']).toEqual(['public', 'staff'])
+    // The document and the index of the group, but nothing for the public files.
+    expect([...merged.keys]).toEqual([['Docs/staff', 'key of staff'], ['staff', 'key of staff']])
   })
 
   it('puts the sections in the order of the portal', () => {
@@ -156,7 +172,7 @@ describe('mergeManifests', () => {
     const open = list('public', ['C', 'A'])
     const one = list('one', ['B'], { C: 20, B: 35, A: 90 })
     const two = list('two', ['D'], { D: 7, C: 20, A: 90 })
-    const names = (lists: Manifest[]) => mergeManifests(lists).tree.map((node) => node.name)
+    const names = ([library, ...groups]: [Manifest, ...GroupList[]]) => mergeManifests(library, groups).tree.map((node) => node.name)
     // Encrypted lists arrive in any order, which must not change the menu.
     expect(names([open, one, two])).toEqual(['D', 'C', 'B', 'A'])
     expect(names([open, two, one])).toEqual(['D', 'C', 'B', 'A'])

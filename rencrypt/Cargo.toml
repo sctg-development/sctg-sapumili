@@ -1,6 +1,6 @@
 [package]
 name = "rencrypt"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.91.1"
 description = "AGE key generation and file tree encryption for the Sapumili document viewer."
@@ -13,7 +13,7 @@ publish = false
 # must give the same result on every machine.
 [dependencies]
 # `age` implements the audited AGE format, also read by the browser code.
-age = "0.11.3"
+age = "0.13.0"
 # Error reporting: every failure must name the file concerned.
 anyhow = "1.0.100"
 # Command line parsing, with the help text taken from the doc comments.

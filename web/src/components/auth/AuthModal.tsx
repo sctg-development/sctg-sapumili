@@ -8,7 +8,10 @@ import { useAuth } from '../../context/AuthContext'
 import { useLibrary } from '../../context/LibraryContext'
 
 /** Prefix of AGE identities. Checking it catches a public key pasted by mistake. */
-const KEY_PREFIX = 'AGE-SECRET-KEY-1'
+const KEY_PREFIX = 'AGE-SECRET-KEY-PQ-1'
+
+/** Prefix of the keys made before `rencrypt` 0.7, which no site accepts any more. */
+const OLD_KEY_PREFIX = 'AGE-SECRET-KEY-1'
 
 /**
  * Keys of a public demonstration, all `undefined` on a real site.
@@ -58,6 +61,8 @@ export default function AuthModal() {
     const { username, key: field } = event.currentTarget.elements as unknown as Record<'username' | 'key', HTMLInputElement>
     const key = field.value.trim()
     if (!key) return setError(t('auth.error_required'))
+    // Not a typing error: these readers must know that they have to ask for another key.
+    if (key.startsWith(OLD_KEY_PREFIX)) return setError(t('auth.error_old_key'))
     if (!key.startsWith(KEY_PREFIX)) return setError(t('auth.error_format'))
     setError(null)
     login(username.value, key)

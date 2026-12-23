@@ -106,12 +106,9 @@ fn main() -> anyhow::Result<()> {
             let summary = manifest::run_decrypt(&options).context("decryption run failed")?;
             if message_level.allows_info() {
                 println!(
-                    // The number of groups shows whether the key opens more than expected.
-                    "restored {} public and {} encrypted document(s), {} of {} group(s)",
-                    summary.public_files,
-                    summary.decrypted_files,
-                    summary.groups.0,
-                    summary.groups.1
+                    // It shows whether the key opens more than expected.
+                    "restored {} public and {} encrypted document(s), {} group(s)",
+                    summary.public_files, summary.decrypted_files, summary.groups
                 );
             }
         }

@@ -14,19 +14,17 @@ public="$root/web/public"
 rm -rf "$work"
 python3 "$root/demo/make_documents.py" "$work/documents"
 
-# The keys are always the same, unlike in a real project: visitors can keep them, and their
-# browser can reuse what it already downloaded from a previous version of the site.
+# The keys of the readers are always the same, unlike in a real project, so that visitors can
+# keep them. Those of the groups are new each time, as nothing needs them afterwards.
 mkdir -p "$work/keys/staff" "$work/keys/customers"
 # Members of the staff also read what the customers read, so their key is in both groups.
 sed -n 's/^# public key: //p' "$root/demo/test-key-staff.txt" > "$work/keys/staff/staff.pub"
 cp "$work/keys/staff/staff.pub" "$work/keys/customers/staff.pub"
 sed -n 's/^# public key: //p' "$root/demo/test-key-customer.txt" > "$work/keys/customers/customer.pub"
-# For the same reason, the secret of the file names is fixed. Never do it for a real site.
-printf '%064d\n' 0 > "$work/names.secret"
 
 cd "$root/rencrypt"
 cargo run --quiet -- -v encrypt --root "$work/documents" --path . \
-  --keys-public "$work/keys" --name-secret "$work/names.secret" \
+  --keys "$work" --keys-public "$work/keys" \
   --portal "$root/demo/portal/portal.yaml" --output "$public"
 
 echo "Sign in with one of the keys of demo/test-key-*.txt"

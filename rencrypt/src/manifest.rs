@@ -5,24 +5,25 @@
 //! The output folder is ready to be served:
 //!
 //! ```text
-//! files.json          public list, and names of the encrypted lists
+//! files.json          public list, and names of the keyrings
 //! open/<name>.bin     public documents
-//! encrypted/<name>.age  documents and lists of the groups
+//! encrypted/<name>.age  keyrings, then documents and lists of the groups
 //! ```
 
 // This module orders the steps; each step itself lives in its own module.
 use crate::{
     access::{Audience, classify},
-    age_crypto::{decrypt_bytes, encrypt_bytes, is_wrong_key, parse_recipients},
+    age_crypto::{decrypt_bytes, encrypt_bytes, is_wrong_key, parse_identity},
     code_index::{build_code_index, chunk_code_index},
     file_tree::{ManifestNode, SourceFile, build_manifest_tree, discover_source_files},
+    groups::{self, Keyring, KeyringEntry, Profile},
     hash::sha256_reader,
     keys,
     naming::{GroupNames, NameSecret},
     output::MessageLevel,
     portal::{Section, apply_sections, check_denied_groups, check_sections, load_portal},
 };
-use age::x25519::{Identity, Recipient};
+use age::{pq, secrecy::ExposeSecret};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -56,10 +57,10 @@ pub struct Manifest {
     /// Location of each chunk of the symbol index, by virtual name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
     pub code_indexes: BTreeMap<String, String>,
-    /// Encrypted lists, one per group. Only in the public list. Their names say nothing
-    /// about the groups: a browser finds its own by trying to open each of them.
+    /// Keyrings, see [`crate::groups`]. Only in the public list. Their names say nothing
+    /// about the readers: a browser finds its own by trying to open each of them.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
-    pub groups: Vec<String>,
+    pub keyrings: Vec<String>,
     /// Rank of the public sections and of those of this group, by folder name, to merge
     /// the lists. Only in the encrypted lists. See [`draw_ranks`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
@@ -78,13 +79,13 @@ impl Manifest {
     /// Returns an error when the date of the computer cannot be written.
     pub fn new(tree: Vec<ManifestNode>) -> anyhow::Result<Self> {
         Ok(Self {
-            version: 2,
+            version: 3,
             generated: OffsetDateTime::now_utc()
                 .format(&Rfc3339)
                 .context("cannot format UTC timestamp")?,
             tree,
             code_indexes: BTreeMap::new(),
-            groups: Vec::new(),
+            keyrings: Vec::new(),
             section_order: BTreeMap::new(),
             ai_denied: false,
         })
@@ -102,6 +103,8 @@ pub struct EncryptOptions {
     pub public_keys_dir: PathBuf,
     /// File holding the secret of the names, created when missing.
     pub name_secret: PathBuf,
+    /// Folder holding the keys of the groups, created when missing.
+    pub group_keys_dir: PathBuf,
     /// `portal.yaml` file, with the access rules and the titles of the sections.
     pub portal: PathBuf,
     /// Folder to publish.
@@ -147,8 +150,8 @@ pub struct DecryptSummary {
     pub public_files: usize,
     /// Number of files restored with the keys.
     pub decrypted_files: usize,
-    /// Number of groups that the keys open, then number of groups of the site.
-    pub groups: (usize, usize),
+    /// Number of groups that the keys open. The site does not say how many exist.
+    pub groups: usize,
 }
 
 /// Publishes the documents.
@@ -160,7 +163,7 @@ pub struct DecryptSummary {
 /// # Errors
 ///
 /// Returns an error, before writing anything, when a document has no access rule, when a
-/// group has no key, or when a section is misspelled.
+/// group has no key or a too old one, or when a section is misspelled.
 pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     if options.source_paths.is_empty() {
         bail!("at least one --path value is required");
@@ -173,18 +176,22 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     keys::check_layout(&options.public_keys_dir)?;
     // All the keys are read before the first file is written, to fail early.
     let mut groups = Vec::new();
+    let mut readers = BTreeMap::new();
     for (audience, files) in audiences {
         if let Audience::Group(name) = audience {
             let keys = keys::load_public_keys(&options.public_keys_dir.join(&name))
                 .with_context(|| format!("group \"{name}\" has no reader"))?;
-            groups.push((name, parse_recipients(&keys)?, files));
+            readers.insert(name.clone(), keys);
+            groups.push((name, files));
         }
     }
+    // Checks every key too, before anything is written.
+    let profiles = groups::profiles(&readers)?;
 
     let public_tree = build_manifest_tree(&public);
     let group_trees: Vec<_> = groups
         .iter()
-        .map(|(_, _, files)| build_manifest_tree(files))
+        .map(|(_, files)| build_manifest_tree(files))
         .collect();
     let trees = std::iter::once(&public_tree).chain(&group_trees);
     check_sections(trees.flatten(), &portal.sections)?;
@@ -201,21 +208,43 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     if !groups.is_empty() {
         let secret = NameSecret::load_or_create(&options.name_secret, options.dry_run)?;
         let ranks = draw_ranks(portal.sections.len())?;
-        for (group, recipients, files) in groups {
+        // Kept by name until the keyrings are written: only the publisher sees these names.
+        let mut entries = BTreeMap::new();
+        for (group, files) in groups {
             group_files.insert(group.clone(), files.len());
-            let names = secret.for_group(&group, &recipients);
-            let lock = Lock { names, recipients };
+            let folder = &options.group_keys_dir;
+            let key = groups::load_or_renew(folder, &group, &readers[&group], options.dry_run)?;
+            let lock = Lock::for_group(&secret, &group, &key);
             let mut list = publish(&mut writer, files, &portal.sections, Some(&lock))?;
             list.section_order = section_order(&library, &list, &portal.sections, &ranks);
             list.ai_denied = portal.ai.denied_groups.contains(&group);
             let json = serde_json::to_vec(&list).context("cannot serialize a group list")?;
-            library
+            // The list comes last in the group, as it names all the other files.
+            let entry = KeyringEntry {
+                key: key.to_string().expose_secret().to_owned(),
+                list: writer.write_content(&json, Some(&lock))?,
+            };
+            entries.insert(group, entry);
+        }
+        // Keyrings need the lists of all their groups, hence this second loop.
+        for profile in profiles {
+            let mut groups: Vec<_> = profile
                 .groups
+                .iter()
+                .map(|name| entries[name].clone())
+                .collect();
+            // The names of the groups give the order, which would hint at them.
+            groups.sort_by(|left, right| left.list.cmp(&right.list));
+            let json =
+                serde_json::to_vec(&Keyring { groups }).context("cannot serialize a keyring")?;
+            let lock = Lock::for_profile(&secret, profile);
+            library
+                .keyrings
                 .push(writer.write_content(&json, Some(&lock))?);
         }
     }
-    // The groups come in alphabetical order, which would hint at their names.
-    library.groups.sort();
+    // Same reason: they come in the order of the rights.
+    library.keyrings.sort();
 
     let json = serde_json::to_vec(&library).context("cannot serialize the public list")?;
     let public_files = count_files(&library.tree);
@@ -228,10 +257,32 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     })
 }
 
-/// What is needed to encrypt for one group.
+/// What is needed to encrypt for one group, or for the readers of a keyring.
 struct Lock {
     names: GroupNames,
-    recipients: Vec<Recipient>,
+    recipients: Vec<pq::Recipient>,
+}
+
+impl Lock {
+    /// Encrypts for the key of a group, whoever its readers are.
+    fn for_group(secret: &NameSecret, group: &str, key: &pq::Identity) -> Self {
+        // A single recipient, whatever the number of readers: this keeps the files small.
+        let public = key.to_public();
+        Self {
+            names: secret.for_group(group, &[public.to_string()]),
+            recipients: vec![public],
+        }
+    }
+
+    /// Encrypts for each reader of a profile.
+    fn for_profile(secret: &NameSecret, profile: Profile) -> Self {
+        let keys: Vec<_> = profile.readers.iter().map(ToString::to_string).collect();
+        Self {
+            // A group cannot have this name, because of the colon.
+            names: secret.for_group("keyring:", &keys),
+            recipients: profile.readers,
+        }
+    }
 }
 
 /// Writes the documents and the symbol index of one audience, and returns their list.
@@ -503,29 +554,45 @@ pub fn run_decrypt(options: &DecryptOptions) -> anyhow::Result<DecryptSummary> {
         serde_json::from_slice(&read(PUBLIC_LIST)?).context("cannot parse the public list")?;
     let public_files = restore(&library.tree, options, None)?;
 
-    let (mut opened, mut decrypted_files) = (0, 0);
-    if !library.groups.is_empty() {
+    // By list, because two of the given keys can open the same group.
+    let mut opened = BTreeMap::new();
+    let mut decrypted_files = 0;
+    if !library.keyrings.is_empty() {
         let identities = keys::load_private_identities(&options.private_keys_dir)?;
-        for path in &library.groups {
+        for path in &library.keyrings {
             let json = match decrypt_bytes(&read(path)?, &identities) {
                 Ok(json) => json,
-                // Expected: the site does not say which list belongs to which key.
+                // Expected: the site does not say which keyring belongs to which key.
                 Err(error) if is_wrong_key(&error) => continue,
                 Err(error) => return Err(error).context(format!("cannot decrypt {path}")),
             };
-            let list: Manifest =
-                serde_json::from_slice(&json).context("cannot parse a group list")?;
-            decrypted_files += restore(&list.tree, options, Some(&identities))?;
-            opened += 1;
+            let keyring: Keyring =
+                serde_json::from_slice(&json).context("cannot parse a keyring")?;
+            // A group found twice has the same key, so the order does not matter.
+            opened.extend(
+                keyring
+                    .groups
+                    .into_iter()
+                    .map(|group| (group.list, group.key)),
+            );
         }
-        if opened == 0 {
+        if opened.is_empty() {
+            // Restoring only the public part would look like a success.
             bail!("these keys open none of the groups of this site");
         }
+    }
+    for (path, key) in &opened {
+        // A failure is no longer normal here: the keyring gave this key for this list.
+        let key = [parse_identity(key)?];
+        let json =
+            decrypt_bytes(&read(path)?, &key).with_context(|| format!("cannot decrypt {path}"))?;
+        let list: Manifest = serde_json::from_slice(&json).context("cannot parse a group list")?;
+        decrypted_files += restore(&list.tree, options, Some(&key))?;
     }
     Ok(DecryptSummary {
         public_files,
         decrypted_files,
-        groups: (opened, library.groups.len()),
+        groups: opened.len(),
     })
 }
 
@@ -533,7 +600,7 @@ pub fn run_decrypt(options: &DecryptOptions) -> anyhow::Result<DecryptSummary> {
 fn restore(
     nodes: &[ManifestNode],
     options: &DecryptOptions,
-    identities: Option<&[Identity]>,
+    identities: Option<&[pq::Identity]>,
 ) -> anyhow::Result<usize> {
     let files = manifest_files(nodes);
     for (original, published) in &files {
@@ -598,9 +665,9 @@ mod tests {
 
     /// The viewer relies on this number: changing it must be a deliberate act.
     #[test]
-    fn manifest_uses_version_two() {
+    fn manifest_uses_version_three() {
         let manifest = Manifest::new(Vec::new()).unwrap();
-        assert_eq!(manifest.version, 2);
+        assert_eq!(manifest.version, 3);
         assert!(manifest.generated.contains('T'));
     }
 

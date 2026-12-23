@@ -40,9 +40,10 @@ export interface AgeFiles {
  * files can be kept on disk (IndexedDB) to make the next visits faster: without the
  * key, that copy is as useless as the one on the server.
  *
- * @param privateKey - Identity of the reader, or `null` before the sign-in.
+ * @param keys - Key of each encrypted file, found in the lists of the reader. The key of the
+ *   reader itself only opens a keyring, never a document.
  */
-export function useAgeFiles(privateKey: string | null): AgeFiles {
+export function useAgeFiles(keys: ReadonlyMap<string, string>): AgeFiles {
   const [enabled, setEnabledState] = useState(() => localStorage.getItem(CACHE_ENABLED_KEY) !== '0')
   const [stats, setStats] = useState(EMPTY_STATS)
   const [counters, setCounters] = useState({ hits: 0, misses: 0 })
@@ -63,7 +64,7 @@ export function useAgeFiles(privateKey: string | null): AgeFiles {
     // Runs when the key changes or at sign-out: no decrypted document must outlive the
     // session that had the right to read it.
     return () => cached.clear()
-  }, [privateKey])
+  }, [keys])
 
   const load = useCallback(async (path: string, key: string): Promise<Uint8Array> => {
     const stored = enabled ? await encryptedFileCache.get(path) : null
@@ -94,13 +95,17 @@ export function useAgeFiles(privateKey: string | null): AgeFiles {
     if (known) return known
     let pending: Promise<Uint8Array>
     if (path.startsWith(OPEN_FOLDER)) pending = fetchBytes(path)
-    else if (privateKey === null) return Promise.reject(new Error('Not signed in'))
-    else pending = load(path, privateKey)
+    else {
+      const key = keys.get(path)
+      // Before the sign-in, or an address that comes from another reader.
+      if (key === undefined) return Promise.reject(new Error('Not signed in'))
+      pending = load(path, key)
+    }
     memory.current.set(path, pending)
     // Forget failures, so that the reader can try again after a network problem.
     pending.catch(() => memory.current.delete(path))
     return pending
-  }, [load, privateKey])
+  }, [load, keys])
 
   const setEnabled = useCallback((value: boolean) => {
     localStorage.setItem(CACHE_ENABLED_KEY, value ? '1' : '0')

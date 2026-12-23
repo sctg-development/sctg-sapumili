@@ -48,14 +48,17 @@ the same place in the other language folder.
 | Circuit board, for manufacturing | `.gerber.zip` | Gerber viewer |
 | Circuit board, schematic | `.kicad_pcb`, `.kicad_sch` | KiCad viewer: layers, nets, parts |
 | Document | `.pdf` | Viewer of the browser |
-| Spreadsheet | `.xlsx` | Table, first 2000 rows of each sheet |
+| Spreadsheet | `.xlsx`, `.xls` | Table, first 2000 rows of each sheet |
 | Page | `.md` | Formatted text, tables, pictures |
 | Picture | `.png`, `.jpg`, `.svg`, `.webp` | Picture |
-| Text | `.txt`, source code, `.json`, `.yaml`, `.toml`, `.xml`, `.html` | Code editor, read only |
+| Text | `.txt`, `.ini`, source code, `.json`, `.yaml`, `.toml`, `.xml`, `.html` | Code editor, read only |
 
 Run `rencrypt encrypt --help` for the options, and see
 [`demo/build.sh`](../demo/build.sh) for a complete example. Files of other formats are
 not published: a warning counts them. Export office documents as PDF.
+
+Old sources in the Western encoding of Windows are converted when they are shown, so their
+accents are right. The download gives the original file.
 
 ### DWG plans
 
@@ -126,18 +129,23 @@ rencrypt generate-keys --keys keys --group customers
 ```text
 keys/
 ├── names.secret            created at the first publication
+├── groups/*.json           keys of the groups, created and renewed by the tool
 ├── private/staff/*.key     one file to give to each reader, by a safe channel
 └── public/staff/*.pub      readers of the group
 ```
 
 Keep the `keys` folder out of Git, and make a backup of it. An existing key is never
-replaced.
+replaced: run the same command again to add readers to a group.
 
+- **Old keys:** those that start with `AGE-SECRET-KEY-1`, made before version 0.7, are refused,
+  because a future quantum computer could break them. Move them out of `keys`, create new keys
+  and give them to the readers before you publish.
 - **Someone in two groups:** copy their `.pub` file to the folder of the other group. A
   single key then opens both.
-- **New reader:** add their `.pub` file, then publish again.
-- **Reader who leaves:** delete their `.pub` file, then publish again. The group is encrypted
-  again under new names, and the old files are removed from the output folder. Read the
+- **New reader:** add their `.pub` file, then publish again. The documents are not encrypted
+  again, so it is quick.
+- **Reader who leaves:** delete their `.pub` file, then publish again. The group gets a new
+  key and is encrypted again under new names, and the old files are removed from the output folder. Read the
   [limits](security.md#known-limits).
 
 ## 4. Encrypt

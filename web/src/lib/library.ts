@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 /** Gathers the public list and those that the key opens into a single tree. */
-import type { FileNode, FileTree, Manifest } from '../types'
+import type { FileNode, FileTree, GroupList, Manifest } from '../types'
 import { flattenNodes } from './tree'
 
 /** Compares names like `rencrypt`, by character code, so that the order never changes. */
@@ -35,10 +35,16 @@ function mergeNodes(trees: FileNode[][]): FileNode[] {
 /**
  * Builds the tree shown to the reader.
  *
- * @param lists - Public list first, then one list per group that the key opens.
+ * @param library - Public list.
+ * @param groups - Lists of the groups that the key opens.
  * @returns A single tree. The symbol index keeps the chunks of every list.
  */
-export function mergeManifests(lists: Manifest[]): FileTree {
+export function mergeManifests(library: Manifest, groups: GroupList[]): FileTree {
+  const lists = [library, ...groups]
+  // Kept by file for the same reason as below: a file is only encrypted for its group.
+  const keys = new Map(groups.flatMap(({ key, tree, codeIndexes }) =>
+    [...flattenNodes(tree).flatMap((node) => node.path ?? []), ...Object.values(codeIndexes ?? {})]
+      .map((path) => [path, key] as const)))
   // All the groups use the same ranks. Folders absent from `portal.yaml` come last.
   const order = new Map(lists.flatMap((list) => Object.entries(list.sectionOrder ?? {})))
   const rank = (node: FileNode) => order.get(node.name) ?? Number.MAX_SAFE_INTEGER
@@ -50,11 +56,12 @@ export function mergeManifests(lists: Manifest[]): FileTree {
   const aiDenied = new Set(lists.filter((list) => list.aiDenied)
     .flatMap((list) => flattenNodes(list.tree).flatMap((node) => node.path ?? [])))
   // A list alone is already in the chosen order, and has no ranks.
-  if (lists.length === 1) return { tree: lists[0].tree, codeIndexes, aiDenied }
+  if (lists.length === 1) return { tree: library.tree, codeIndexes, keys, aiDenied }
   return {
     // `sort` is stable, so nodes of equal rank keep the alphabetical order.
     tree: mergeNodes(lists.map((list) => list.tree)).sort((left, right) => rank(left) - rank(right)),
     codeIndexes,
+    keys,
     aiDenied,
   }
 }

@@ -12,6 +12,9 @@ interface Library {
   files: AgeFiles
 }
 
+/** Used before the lists arrive. A constant, so that it does not look like a change of keys. */
+const NO_KEYS: ReadonlyMap<string, string> = new Map()
+
 const LibraryContext = createContext<Library | null>(null)
 
 /**
@@ -22,9 +25,8 @@ const LibraryContext = createContext<Library | null>(null)
  */
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
-  const privateKey = session?.privateKey ?? null
-  const manifest = useFileTree(privateKey)
-  const files = useAgeFiles(privateKey)
+  const manifest = useFileTree(session?.privateKey ?? null)
+  const files = useAgeFiles(manifest.tree?.keys ?? NO_KEYS)
   const value = useMemo(() => ({ manifest, files }), [manifest, files])
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
 }

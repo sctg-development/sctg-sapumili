@@ -5,7 +5,7 @@
 use crate::file_tree::SourceFile;
 use anyhow::{Context, anyhow};
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, fs};
+use std::{borrow::Cow, collections::HashSet, fs};
 use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
@@ -99,6 +99,30 @@ pub fn is_indexable_source(path: impl AsRef<Path>) -> bool {
         .unwrap_or(false)
 }
 
+/// Reads a source whose encoding is unknown, like `decodeText` in the viewer: change both.
+///
+/// Old Windows tools used the encoding of the computer, without any mark. Each byte then
+/// becomes one letter. A few punctuation signs differ from the viewer, which does not
+/// matter here: only names, lines and columns are kept.
+fn decode_text(bytes: &[u8]) -> Cow<'_, str> {
+    let utf16 = |read: fn([u8; 2]) -> u16| {
+        // The mark itself is skipped: it is not a part of the first line.
+        let units = bytes[2..].as_chunks::<2>().0.iter().map(|pair| read(*pair));
+        // A damaged letter is replaced, the rest of the file stays useful.
+        char::decode_utf16(units)
+            .map(|letter| letter.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect()
+    };
+    match bytes {
+        [0xff, 0xfe, ..] => utf16(u16::from_le_bytes),
+        [0xfe, 0xff, ..] => utf16(u16::from_be_bytes),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(text) => Cow::Borrowed(text),
+            Err(_) => bytes.iter().map(|&byte| char::from(byte)).collect(),
+        },
+    }
+}
+
 /// Builds a syntax index for all indexable source files.
 ///
 /// The viewer has no language server: this index, computed at publication time,
@@ -121,11 +145,7 @@ pub fn build_code_index(files: &[SourceFile]) -> anyhow::Result<CodeIndex> {
         // file in memory at a time.
         let source_bytes = fs::read(&file.path)
             .with_context(|| format!("cannot read source {}", file.path.display()))?;
-        let Ok(source) = std::str::from_utf8(&source_bytes) else {
-            // Skip non-UTF-8 files to keep encryption working on mixed encodings.
-            continue;
-        };
-        let symbols = parse_symbols(&file.path, source)
+        let symbols = parse_symbols(&file.path, &decode_text(&source_bytes))
             .with_context(|| format!("cannot parse source {}", file.path.display()))?;
         for symbol in symbols {
             index
@@ -474,7 +494,7 @@ fn normalized_path(path: &Path) -> String {
 mod tests {
     use super::build_code_index;
     use super::parse_symbols;
-    use super::{CodeIndex, chunk_code_index, symbol_prefix};
+    use super::{CodeIndex, chunk_code_index, decode_text, symbol_prefix};
     use crate::file_tree::{FileKind, SourceFile};
     use std::{fs, path::Path};
     use tempfile::tempdir;
@@ -490,6 +510,15 @@ mod tests {
 
         assert!(chunks.contains_key("ca"));
         assert!(chunks.contains_key("misc"));
+    }
+
+    /// Without this, functions of old projects would silently be missing from the index.
+    #[test]
+    fn reads_the_encodings_of_old_sources() {
+        assert_eq!(decode_text("é".as_bytes()), "é");
+        assert_eq!(decode_text(&[0xe9, b' ']), "é ");
+        assert_eq!(decode_text(&[0xff, 0xfe, 0xe9, 0x00]), "é");
+        assert_eq!(decode_text(&[0xfe, 0xff, 0x00, 0xe9]), "é");
     }
 
     /// Same examples as in the TypeScript test of `symbolPrefix`: change both.

@@ -149,6 +149,10 @@ pub struct EncryptArgs {
     /// Keep it with the keys: without it, every file changes at the next publication.
     #[arg(long)]
     pub name_secret: Option<PathBuf>,
+    /// Folder of the keys of the groups, created if missing. Default: `<keys>/groups`.
+    /// Keep it with the keys: without it, every file is encrypted again.
+    #[arg(long)]
+    pub group_keys: Option<PathBuf>,
     /// Folder to publish. It receives `files.json`, `open/` and `encrypted/`, and files of
     /// older publications are removed from it.
     #[arg(long, default_value = "public")]
@@ -184,6 +188,11 @@ impl EncryptArgs {
             .name_secret
             .clone()
             .unwrap_or_else(|| self.keys.join("names.secret"));
+        // Same place and same reason.
+        let group_keys = self
+            .group_keys
+            .clone()
+            .unwrap_or_else(|| self.keys.join("groups"));
 
         EncryptOptions {
             // All the paths below are absolute from here on.
@@ -191,6 +200,7 @@ impl EncryptArgs {
             source_paths: self.paths.clone(),
             public_keys_dir: resolve_under(&root, public_keys_dir),
             name_secret: resolve_under(&root, name_secret),
+            group_keys_dir: resolve_under(&root, group_keys),
             // Relative to the root too, like every other path of the command.
             portal: resolve_under(&root, &self.portal),
             output: resolve_under(&root, &self.output),

@@ -10,6 +10,7 @@ import { useSymbolIndex } from '../../hooks/useSymbolIndex'
 import { findCodeChange } from '../../lib/aiComments'
 import { hashFromPath, IMPLEMENTATION_KINDS, type SymbolLocation } from '../../lib/codeIndex'
 import { JumpHistory } from '../../lib/history'
+import { decodeText } from '../../lib/text'
 import { flattenNodes } from '../../lib/tree'
 import type { FileNode, FocusLocation } from '../../types'
 import AiCommentBar from '../ai/AiCommentBar'
@@ -65,8 +66,8 @@ export default function CodeViewer({ node, data, nodes, focus, onNavigate }: Cod
   // Short notice, for example when a symbol is unknown.
   const [message, setMessage] = useState<string | null>(null)
 
-  // Old sources may be in Latin-1: wrong accents are better than no text at all.
-  const text = useMemo(() => new TextDecoder('utf-8').decode(data), [data])
+  // Once per file: large sources would otherwise be converted at each redraw.
+  const text = useMemo(() => decodeText(data), [data])
   // Direct access instead of a search in the tree at each jump.
   const byPath = useMemo(
     () => new Map(flattenNodes(nodes).flatMap((item) => (item.path ? [[item.path, item] as const] : []))),
