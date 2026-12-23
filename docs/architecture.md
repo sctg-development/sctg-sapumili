@@ -61,6 +61,12 @@ its own form.
 `web/portal.ts` reads the public part of `portal.yaml` during the build. It copies each field
 by name, so that the sections and the groups can never reach the public code; a test checks it.
 
+### Security policy
+
+`web/csp.ts` adds the policy to each page during the build, because some hosts cannot send
+headers. The development server does not have it: check a new viewer or dependency with
+`npm run test:e2e`, which reports each refusal.
+
 ### CAD viewer
 
 It is a Vue application, so it runs in a frame (`cad.html`). The frame says that it is

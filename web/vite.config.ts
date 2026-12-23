@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { cadAssets } from './cadAssets'
+import { cspPlugin } from './csp'
 import { portalPlugin } from './portal'
 
 /** Absolute path of a file of this folder, whatever the current directory is. */
@@ -14,7 +15,7 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
   // Sub-folder of the site on its host, with a slash at both ends.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [tailwindcss(), react(), cadAssets(), portalPlugin(process.env.PORTAL_DIR ?? local('../portal'))],
+  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(), portalPlugin(process.env.PORTAL_DIR ?? local('../portal'))],
   css: {
     // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,
     // instead of stopping the build.

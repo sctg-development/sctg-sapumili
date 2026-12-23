@@ -1,6 +1,11 @@
 # Response headers, in the format of Cloudflare Pages.
 
 /*
+  # Other sites must not show this one inside their pages, to trick the reader. The rest of
+  # the policy is in the pages themselves, where this rule is not allowed.
+  Content-Security-Policy: frame-ancestors 'self'
+  # The site uses none of these devices.
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
   # The address of the page names a section, which other sites must not learn.
   Referrer-Policy: no-referrer
   # Prevents a browser from running a document as a script.

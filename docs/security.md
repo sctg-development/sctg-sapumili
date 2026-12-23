@@ -24,8 +24,10 @@ In the browser:
 
 - the private key stays in memory. Signing out or reloading the page forgets it;
 - only encrypted files are kept on the disk, and the reader can disable or erase them;
-- fonts, workers and the editor come from the site itself. The browser tests fail when a
-  page sends a request elsewhere.
+- fonts, workers and the editor come from the site itself;
+- a content security policy, in `web/csp.ts`, refuses scripts written in a page or coming
+  from another server, and any message to another server. The browser tests attack the
+  site to check it, and fail when an ordinary page breaks one of these rules.
 
 ## Known limits
 
@@ -36,6 +38,9 @@ In the browser:
 - **Old publications must not stay online.** Some hosts keep every previous version at its
   own address: delete those that a former reader could open.
 - **A key belongs to one person.** Two people who share a key cannot be separated.
+- **The policy does not cover everything.** It allows styles written in the page, which the
+  editor and the CAD viewer need. On hosts without custom headers, such as GitHub Pages,
+  other sites can also show this one inside their pages.
 - **The site must be trusted.** Whoever can change the published files could add a script
   that steals the keys typed later. Protect the account of the host.
 - **The address must not be shared.** All the sites under the same host name, such as
@@ -44,5 +49,4 @@ In the browser:
 - **The demonstration is not protected.** Its private keys, `demo/test-key-*.txt`, and
   its name secret are public on purpose. Never encrypt a real document for them.
 - **The Gerber viewer contains statistics code** from its authors. It is disabled, and
-  the tests check that nothing is sent, but the code is still present. A content security
-  policy is planned to block it entirely.
+  the security policy would refuse its messages, but the code is still present.
