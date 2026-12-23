@@ -9,7 +9,7 @@ use clap::Parser;
 use rencrypt::{
     access,
     cli::{Cli, Command},
-    keys, manifest,
+    convert, keys, manifest,
 };
 
 /// Runs the requested command. An error is printed with its causes and gives a
@@ -36,7 +36,39 @@ fn main() -> anyhow::Result<()> {
                 );
             }
         }
+        Command::ConvertPlans(args) => {
+            // A separate command, and not a part of `encrypt`: the result needs a human look.
+            let summary = convert::convert_plans(&args.root, &args.paths, args.tool.as_os_str())
+                .context("conversion of the plans failed")?;
+            // Always shown, unlike the other messages: someone must look at these files.
+            for path in &summary.converted {
+                println!("check before publishing: {}", path.display());
+            }
+            // Not a failure: dates also change when a project is copied.
+            for path in &summary.outdated {
+                eprintln!(
+                    "warning: {} is newer than its DXF, delete the DXF to convert it again",
+                    path.display()
+                );
+            }
+            // Zero converted plans is normal when nothing changed.
+            if message_level.allows_info() {
+                println!(
+                    "{} plan(s) converted, {} already done",
+                    summary.converted.len(),
+                    summary.kept
+                );
+            }
+        }
         Command::Encrypt(args) => {
+            // Only a warning: some projects keep the DWG for themselves.
+            // On the error output, to stay visible in a script that hides the rest.
+            for path in convert::plans_without_dxf(&args.root, &args.paths)? {
+                eprintln!(
+                    "warning: {} is not published, see `convert-plans`",
+                    path.display()
+                );
+            }
             // Convert first, so that the library never sees command line types.
             // Same conversion as above.
             let options = args.to_options(message_level);

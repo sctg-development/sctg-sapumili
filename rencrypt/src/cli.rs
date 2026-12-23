@@ -66,6 +66,8 @@ impl VerboseValue {
 pub enum Command {
     /// Generate AGE v1 X25519 key pairs.
     GenerateKeys(GenerateKeysArgs),
+    /// Convert DWG plans to DXF, next to the originals, with a program installed apart.
+    ConvertPlans(ConvertPlansArgs),
     /// Publish documents: public ones as they are, the others encrypted for their group.
     Encrypt(EncryptArgs),
     /// Restore the documents that some keys can open, to check a publication.
@@ -112,6 +114,20 @@ impl GenerateKeysArgs {
                 .join(&self.group),
         }
     }
+}
+
+/// Arguments for the conversion of plans.
+#[derive(Debug, Parser)]
+pub struct ConvertPlansArgs {
+    /// Project root used to resolve relative paths.
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+    /// Folder to scan. Can be repeated.
+    #[arg(long = "path", required = true)]
+    pub paths: Vec<PathBuf>,
+    /// `dwg2dxf` program of LibreDWG, when it is not in the usual folders.
+    #[arg(long, default_value = "dwg2dxf")]
+    pub tool: PathBuf,
 }
 
 /// Arguments for the encryption workflow.

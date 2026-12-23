@@ -10,6 +10,7 @@ pub mod access;
 pub mod age_crypto;
 pub mod cli;
 pub mod code_index;
+pub mod convert;
 pub mod file_tree;
 pub mod hash;
 pub mod keys;

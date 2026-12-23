@@ -31,7 +31,27 @@ the same place in the other language folder.
 
 Run `rencrypt encrypt --help` for the options, and see
 [`demo/build.sh`](../demo/build.sh) for a complete example. Files of other formats are
-not published. DWG plans must first be converted to DXF.
+not published.
+
+### DWG plans
+
+The viewer reads DXF only. When a DWG has no DXF next to it, `encrypt` says so. Export it
+from your CAD software, which gives the best result, or convert all plans at once:
+
+```sh
+rencrypt convert-plans --path documents
+```
+
+This command needs `dwg2dxf`, from [LibreDWG](https://www.gnu.org/software/libredwg/), to
+be installed separately. If it is not found, give its place with `--tool`.
+
+- **Look at each new DXF before you publish it.** Simple drawings convert well, but recent
+  or rare objects may be missing: tables, 3D surfaces, objects of specialised software.
+- A result without any drawing, or cut, is refused. Export this plan from your CAD software.
+- An existing DXF is never replaced. After a change of the DWG, a warning asks you to delete
+  the old one.
+- The DWG itself is never published. The DXF contains the same information, including
+  hidden layers and the names of its authors.
 
 ### KiCad
 

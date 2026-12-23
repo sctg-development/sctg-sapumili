@@ -41,8 +41,7 @@ Open the address shown, then sign in with one of the two buttons of the demonstr
 
 ## Status
 
-The project is at its beginning. DWG conversion and AI assistance are
-planned.
+The project is at its beginning. AI assistance is planned.
 See the [limits](docs/security.md#known-limits) before publishing anything confidential.
 
 ## Licence

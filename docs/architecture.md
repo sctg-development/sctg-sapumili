@@ -46,6 +46,9 @@ its own form.
 
 `access.rs` decides who reads a document. All its checks run before anything is written.
 
+Plans are converted by `convert.rs`, in a command of its own. It runs LibreDWG as another
+program: linking to it would extend its GPL licence to the tool.
+
 ## Web viewer
 
 - `context/` holds what all pages share: the key, the merged tree and the read function.
