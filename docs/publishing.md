@@ -21,14 +21,35 @@ the same place in the other language folder.
 | Format | Extensions | Shown with |
 |---|---|---|
 | Plan | `.dxf` | CAD viewer: layers, zoom, measurements |
-| Circuit board | `.gerber.zip` | Gerber viewer |
+| Circuit board, for manufacturing | `.gerber.zip` | Gerber viewer |
+| Circuit board, schematic | `.kicad_pcb`, `.kicad_sch` | KiCad viewer: layers, nets, parts |
 | Document | `.pdf` | Viewer of the browser |
 | Spreadsheet | `.xlsx` | Table, first 2000 rows of each sheet |
+| Page | `.md` | Formatted text, tables, pictures |
+| Picture | `.png`, `.jpg`, `.svg`, `.webp` | Picture |
 | Text | source code, `.json`, `.yaml`, `.toml`, `.xml`, `.html` | Code editor, read only |
 
 Run `rencrypt encrypt --help` for the options, and see
 [`demo/build.sh`](../demo/build.sh) for a complete example. Files of other formats are
 not published. DWG plans must first be converted to DXF.
+
+### KiCad
+
+Files must come from KiCad 6 or later. The viewer ignores a few recent features: compare
+the result with KiCad before you rely on it. When a schematic has several sheets, publish
+them all, at the same places as in the project, and open the main one. Sheets above its
+folder, and sheets that the reader is not allowed to open, are left out.
+
+### Markdown
+
+Links and pictures use relative paths, as on GitHub: `[plan](../plans/flange.dxf)`. They
+reach the documents of the same section and language.
+
+- A link to a document that the reader cannot open becomes plain text. Its **words stay
+  visible**: do not write a confidential name in a public page.
+- Pictures from other sites are replaced by their description, because their owner would
+  know who reads the page.
+- HTML inside a page is shown as text.
 
 ## 2. Choose who reads what
 

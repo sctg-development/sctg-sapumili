@@ -7,12 +7,16 @@ import { useTranslation } from 'react-i18next'
 import { downloadFile } from '../../lib/download'
 import type { FileNode, FocusLocation } from '../../types'
 import { codeLanguage } from './codeLanguage'
+// Not a separate download: it is tiny.
+import ImageViewer, { isImage } from './ImageViewer'
 
 // Each viewer is a separate download: someone reading a PDF should not have to wait for
 // the CAD engine.
 const CodeViewer = lazy(() => import('./CodeViewer'))
 const DxfViewer = lazy(() => import('./DxfViewer'))
 const GerberViewer = lazy(() => import('./GerberViewer'))
+const KicadViewer = lazy(() => import('./KicadViewer'))
+const MarkdownViewer = lazy(() => import('./MarkdownViewer'))
 const PdfViewer = lazy(() => import('./PdfViewer'))
 const XlsxViewer = lazy(() => import('./XlsxViewer'))
 
@@ -35,7 +39,13 @@ function Viewer({ node, data, nodes, focus, onNavigate }: FileViewerProps) {
   if (codeLanguage(node.type)) {
     return <CodeViewer node={node} data={data} nodes={nodes} focus={focus} onNavigate={onNavigate} />
   }
+  // Pictures too have several types and a single viewer.
+  if (isImage(node.type)) return <ImageViewer data={data} type={node.type} name={node.name} />
   switch (node.type) {
+    // A schematic needs the other documents to find its sheets.
+    case 'kicad_sch':
+    case 'kicad_pcb': return <KicadViewer node={node} data={data} nodes={nodes} />
+    case 'md': return <MarkdownViewer node={node} data={data} nodes={nodes} onNavigate={onNavigate} />
     case 'dxf': return <DxfViewer data={data} fileName={node.name} />
     case 'pdf': return <PdfViewer data={data} fileName={node.name} />
     case 'gerber.zip': return <GerberViewer data={data} />

@@ -12,7 +12,8 @@ import type { Localized } from '../lib/portal'
  */
 export type FileNodeType =
   | 'folder' | 'dxf' | 'pdf' | 'cpp' | 'h' | 'ts' | 'tsx' | 'js' | 'jsx' | 'rs' | 'yaml'
-  | 'toml' | 'json' | 'sln' | 'vcxproj' | 'html' | 'xml' | 'gerber.zip' | 'xlsx' | 'other'
+  | 'toml' | 'json' | 'sln' | 'vcxproj' | 'html' | 'xml' | 'gerber.zip' | 'xlsx'
+  | 'kicad_sch' | 'kicad_pcb' | 'md' | 'png' | 'jpg' | 'svg' | 'webp' | 'other'
 
 /** Folder or file of the published tree. */
 export interface FileNode {

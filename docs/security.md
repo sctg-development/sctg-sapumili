@@ -24,6 +24,8 @@ In the browser:
 
 - the private key stays in memory. Signing out or reloading the page forgets it;
 - only encrypted files are kept on the disk, and the reader can disable or erase them;
+- pages cannot contain HTML, and SVG pictures are shown in a way that never runs their
+  scripts;
 - fonts, workers and the editor come from the site itself;
 - a content security policy, in `web/csp.ts`, refuses scripts written in a page or coming
   from another server, and any message to another server. The browser tests attack the

@@ -74,7 +74,7 @@ async function sections(page: Page) {
 
 test('without a key, only the public part exists', async ({ page }) => {
   await page.goto('')
-  expect(await sections(page)).toEqual(['Manuals'])
+  expect(await sections(page)).toEqual(['Manuals', 'Electronics'])
   await page.getByRole('navigation').getByRole('link', { name: 'Manuals' }).click()
   await page.getByRole('button', { name: 'guide.pdf' }).click()
   await expect(page.locator('iframe[title="guide.pdf"]')).toBeVisible()
@@ -103,7 +103,7 @@ test('each key opens the documents of its group', async ({ page }) => {
   // Signing out brings the public view back.
   await page.getByRole('button', { name: 'Sign Out' }).click()
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Plans' })).toHaveCount(0)
-  expect(await sections(page)).toEqual(['Manuals'])
+  expect(await sections(page)).toEqual(['Manuals', 'Electronics'])
 })
 
 // The usual mistake of someone who has several keys.
@@ -118,7 +118,7 @@ test('a key of another site is refused', async ({ page }) => {
   // Closing the window gives the public part back, without any trace of the attempt.
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(await sections(page)).toEqual(['Manuals'])
+  expect(await sections(page)).toEqual(['Manuals', 'Electronics'])
 })
 
 test('pdf, and change of language', async ({ page }) => {
@@ -219,4 +219,68 @@ test('an injected script can neither run nor send anything', async ({ page, prob
     // These problems were wanted: they must not make this test fail.
     problems.length = 0
   }
+})
+
+// The only documents of the demonstration made by others, hence a real level of detail.
+test('kicad board and schematic, without a key', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('navigation').getByRole('link', { name: 'Electronics' }).click()
+  await page.getByRole('button', { name: '.kicad_pcb' }).click()
+  // The attribute appears once the file has been read without error.
+  await expect(page.locator('kicanvas-embed[loaded]')).toBeVisible()
+  await expect(page.locator('kc-board-viewer canvas')).toBeVisible()
+  await page.waitForTimeout(2000)
+  await page.screenshot({ path: 'test-results/kicad-pcb.png' })
+  await page.getByRole('button', { name: '.kicad_sch' }).click()
+  await expect(page.locator('kc-schematic-viewer canvas')).toBeVisible()
+  await page.waitForTimeout(2000)
+  await page.screenshot({ path: 'test-results/kicad-sch.png' })
+})
+
+// Sheets are other documents of the site, decrypted one by one.
+test('kicad schematic in several sheets', async ({ page }) => {
+  await openDocument(page, 'Electronics', 'watering.kicad_sch')
+  // The list of sheets only exists when the second file was found and read.
+  await page.locator('kc-ui-button[name="project"]').click()
+  // `exact`: the name of the file contains the same word.
+  const valve = page.locator('kc-project-panel').getByText('Valve', { exact: true })
+  await expect(valve).toBeVisible()
+  await valve.click()
+  // Drawn in a canvas, out of reach of the test: the screenshot is for a human.
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: 'test-results/kicad-sheets.png' })
+})
+
+// Without a key: a public page is the first thing that visitors open.
+test('markdown page, with its picture and links', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('navigation').getByRole('link', { name: 'Manuals' }).click()
+  await page.getByRole('button', { name: 'start.md' }).click()
+  await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'every evening' })).toBeVisible()
+  // Loaded for real: an image that fails also has a size, but not a natural one.
+  const picture = page.getByRole('img', { name: 'A leaf above the ground' })
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await page.screenshot({ path: 'test-results/markdown.png' })
+  // The link opens the document of the site, in the same page.
+  await page.getByRole('article').getByRole('button', { name: 'user guide' }).click()
+  await expect(page.locator('iframe[title="guide.pdf"]')).toBeVisible()
+})
+
+test('licences of the works by others', async ({ page }) => {
+  const response = await page.request.get('licenses.txt')
+  const text = await response.text()
+  // One from npm, listed by the build tool, then the ones that only we know of.
+  for (const name of ['react-markdown', 'KiCanvas', 'Material Symbols', 'Share Tech Mono']) expect(text).toContain(name)
+})
+
+// Nothing in KiCanvas tells that a file is cut: our own check is what is tested here.
+test('damaged kicad file', async ({ page }) => {
+  // Every document is cut short, as after an interrupted copy.
+  await page.route('**/open/*.bin', (route) => route.fulfill({ body: '(kicad_pcb (version' }))
+  await page.goto('')
+  await page.getByRole('navigation').getByRole('link', { name: 'Electronics' }).click()
+  await page.getByRole('button', { name: '.kicad_pcb' }).click()
+  // A message, not an empty board, which a reader could believe.
+  await expect(page.getByRole('alert')).toBeVisible()
 })

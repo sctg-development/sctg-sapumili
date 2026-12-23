@@ -26,6 +26,15 @@ const BADGES: Partial<Record<FileNodeType, [label: string, color: string]>> = {
   xml: ['XML', 'text-ink-700'],
   'gerber.zip': ['GERBER', 'text-red-700'],
   xlsx: ['XLSX', 'text-green-700'],
+  // Same abbreviations as the two editors of KiCad.
+  kicad_sch: ['SCH', 'text-blue-800'],
+  kicad_pcb: ['PCB', 'text-green-800'],
+  md: ['MD', 'text-ink-700'],
+  // Pictures share one badge: their exact format does not matter to the reader.
+  png: ['IMG', 'text-violet-700'],
+  jpg: ['IMG', 'text-violet-700'],
+  svg: ['IMG', 'text-violet-700'],
+  webp: ['IMG', 'text-violet-700'],
 }
 
 /** Properties common to the tree and to each of its lines. */

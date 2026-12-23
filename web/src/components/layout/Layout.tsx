@@ -14,7 +14,7 @@ import AppNavbar from './AppNavbar'
  * @param props.children - Page to display.
  */
 export default function Layout({ children }: { children: ReactNode }) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { contact } = portal
   const title = localize(portal.title, toLanguage(i18n.language))
 
@@ -34,6 +34,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <span className="coord-marker flex gap-4">
           {/* The web address comes first: an e-mail address shown here attracts spam. */}
           {contact && (contact.url ? <a href={contact.url}>{contact.name}</a> : <span>{contact.name}</span>)}
+          {/* Written by the build only, so the development server does not have it. */}
+          {import.meta.env.PROD && <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer">{t('nav.licenses')}</a>}
           {contact?.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
         </span>
       </footer>

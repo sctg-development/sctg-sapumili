@@ -1,0 +1,57 @@
+diff --git a/src/index.ts b/src/index.ts
+index d9a5fe5..6624c6e 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -4,6 +4,11 @@
+     Full text available at: https://opensource.org/licenses/MIT
+ */
+ 
+-import "./base/livereload";
+-import "./kicanvas/elements/kicanvas-shell";
++import { KCUIIconElement } from "./kc-ui";
++import { sprites_url } from "./kicanvas/icons/sprites";
++import "./kicanvas/elements/common/project-panel";
++import "./kicanvas/elements/kc-board/app";
++import "./kicanvas/elements/kc-schematic/app";
+ import "./kicanvas/elements/kicanvas-embed";
++
++KCUIIconElement.sprites_url = sprites_url;
+diff --git a/src/kc-ui/icon.ts b/src/kc-ui/icon.ts
+index 8af8ff8..bbb0365 100644
+--- a/src/kc-ui/icon.ts
++++ b/src/kc-ui/icon.ts
+@@ -48,9 +48,13 @@ export class KCUIIconElement extends KCUIElement {
+             const name = text.slice(4);
+             // TODO: 404 error?
+             const url = `${KCUIIconElement.sprites_url}#${name}`;
+-            return html`<svg viewBox="0 0 48 48" width="48">
+-                <use xlink:href="${url}" />
+-            </svg>`;
++            const icon = html`<svg viewBox="0 0 48 48" width="48">
++                <use />
++            </svg>` as SVGElement;
++            // Set afterwards: the browser would first request the placeholder
++            // that the template puts in place of the address.
++            icon.querySelector("use")!.setAttribute("href", url);
++            return icon;
+         } else {
+             return html`<slot></slot>`;
+         }
+diff --git a/src/kicanvas/elements/kicanvas-embed.ts b/src/kicanvas/elements/kicanvas-embed.ts
+index c21bc7c..2b28f5b 100644
+--- a/src/kicanvas/elements/kicanvas-embed.ts
++++ b/src/kicanvas/elements/kicanvas-embed.ts
+@@ -322,13 +322,3 @@ class KiCanvasSourceElement extends CustomElement {
+ }
+ 
+ window.customElements.define("kicanvas-source", KiCanvasSourceElement);
+-
+-/* Import required fonts.
+- * TODO: Package these up as part of KiCanvas
+- */
+-document.body.appendChild(
+-    html`<link
+-        rel="stylesheet"
+-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@48,400,0,0&family=Nunito:wght@300;400;500;600;700&display=swap"
+-        crossorigin="anonymous" />`,
+-);

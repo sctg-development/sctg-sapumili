@@ -104,6 +104,9 @@ def main() -> int:
         # `_sensitive_datas` is a Git submodule: a directory, not our code.
         if not path.is_file() or path.suffix not in C_LIKE | HASH_LIKE:
             continue
+        # Written by others, then compiled: `web/vendor/*/build.sh` gives the origin.
+        if "vendor" in path.parts and path.suffix == ".js":
+            continue
         counter = count_c_like if path.suffix in C_LIKE else count_hash_like
         comments, code = counter(path.read_text(encoding="utf-8"))
         if code < MIN_CODE_LINES:

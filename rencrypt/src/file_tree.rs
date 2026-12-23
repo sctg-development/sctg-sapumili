@@ -36,6 +36,15 @@ pub const SUPPORTED_EXTENSIONS: &[(&str, FileKind)] = &[
     // A double extension: a plain `.zip` could hold anything and has no viewer.
     ("gerber.zip", FileKind::GerberZip),
     ("xlsx", FileKind::Xlsx),
+    ("kicad_sch", FileKind::KicadSchematic),
+    ("kicad_pcb", FileKind::KicadBoard),
+    ("md", FileKind::Markdown),
+    // Pictures, mostly for the Markdown pages that show them.
+    ("png", FileKind::Png),
+    ("jpg", FileKind::Jpeg),
+    ("jpeg", FileKind::Jpeg),
+    ("svg", FileKind::Svg),
+    ("webp", FileKind::Webp),
 ];
 
 /// Manifest file type labels.
@@ -77,6 +86,20 @@ pub enum FileKind {
     GerberZip,
     /// Excel spreadsheet files.
     Xlsx,
+    /// KiCad schematics, version 6 or later.
+    KicadSchematic,
+    /// KiCad circuit boards, version 6 or later.
+    KicadBoard,
+    /// Markdown pages.
+    Markdown,
+    /// PNG pictures.
+    Png,
+    /// JPEG pictures.
+    Jpeg,
+    /// SVG pictures.
+    Svg,
+    /// WebP pictures.
+    Webp,
 }
 
 impl FileKind {
@@ -124,6 +147,13 @@ impl FileKind {
             Self::Xml => "xml",
             Self::GerberZip => "gerber.zip",
             Self::Xlsx => "xlsx",
+            Self::KicadSchematic => "kicad_sch",
+            Self::KicadBoard => "kicad_pcb",
+            Self::Markdown => "md",
+            Self::Png => "png",
+            Self::Jpeg => "jpg",
+            Self::Svg => "svg",
+            Self::Webp => "webp",
         }
     }
 }
@@ -233,7 +263,8 @@ pub struct ManifestNode {
     /// Short presentation of a section, shown on the home page.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub description: Option<Localized>,
-    /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`.
+    /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`,
+    /// `kicad_sch`, `kicad_pcb`, `md`, `png`, `jpg`, `svg`, `webp`.
     #[serde(rename = "type")]
     pub node_type: String,
     /// Child nodes for folders.

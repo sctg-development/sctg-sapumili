@@ -1,0 +1,14 @@
+/* Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+   Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md). */
+
+/* Icons of the KiCanvas buttons, under the name that it expects. Only the icons that it
+   uses are in this file. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  src: url("../../../vendor/kicanvas/icons.woff2") format("woff2");
+  /* Without its icons, KiCanvas would show their names, wider than the buttons. */
+  font-display: block;
+}
+
+/* KiCanvas keeps the shape of a sheet of paper by default, instead of filling the page. */
+.kicad-viewer kicanvas-embed { height: 100%; aspect-ratio: auto; }

@@ -124,6 +124,35 @@ def write_xlsx(path: Path) -> None:
         archive.writestr("xl/s1.xml", f'<worksheet xmlns="{main}"><sheetData>{cells}</sheetData></worksheet>')
 
 
+def schematic(uuid: str, title: str, body: str) -> str:
+    """Return a KiCad 8 schematic holding one title and the given content."""
+    return f"""(kicad_sch (version 20231120) (generator "demo") (generator_version "8.0")
+  (uuid "{uuid}")
+  (paper "A5")
+  (lib_symbols)
+  (text "{title}" (exclude_from_sim no) (at 30 30 0) (effects (font (size 5 5)) (justify left)))
+{body})
+"""
+
+
+def write_schematics(folder: Path) -> None:
+    """Write a schematic made of two sheets, to try the navigation between them."""
+    root, sheet = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+    hidden = "(effects (font (size 1.27 1.27)) (justify left top))"
+    # The sheet is in a sub-folder, as in many real projects.
+    link = f"""  (sheet (at 40 45) (size 40 20)
+    (stroke (width 0.2) (type solid)) (fill (color 0 0 0 0)) (uuid "{sheet}")
+    (property "Sheetname" "Valve" (at 40 44 0) (effects (font (size 2 2)) (justify left bottom)))
+    (property "Sheetfile" "sheets/valve.kicad_sch" (at 40 66 0) {hidden})
+    (instances (project "watering" (path "/{root}" (page "2")))))
+  (sheet_instances (path "/" (page "1")))
+"""
+    (folder / "sheets").mkdir(parents=True)
+    (folder / "watering.kicad_sch").write_text(schematic(root, "DEMO WATERING", link), encoding="utf-8")
+    valve = schematic("33333333-3333-4333-8333-333333333333", "DEMO VALVE", "")
+    (folder / "sheets/valve.kicad_sch").write_text(valve, encoding="utf-8")
+
+
 def main() -> int:
     """Write every document below the folder given on the command line."""
     # No default folder: the script overwrites files, so the choice must be explicit.
@@ -137,15 +166,24 @@ def main() -> int:
         (root / folder).mkdir(parents=True, exist_ok=True)
     (root / "Manuals/en/guide.pdf").write_bytes(pdf("Demonstration", "This document is invented."))
     (root / "Manuals/fr/guide.pdf").write_bytes(pdf("Demonstration", "Ce document est fictif."))
+    # Pages with a table, a picture and links to the other documents.
+    here = Path(__file__).parent
+    for language in ("en", "fr"):
+        folder = root / "Manuals" / language
+        shutil.copy(here / f"pages/start.{language}.md", folder / "start.md")
+        shutil.copy(here / "portal/garden.svg", folder)
     # In a public section, but only for the staff: see the access rules of the portal.
     (root / "Manuals/en/internal/repair.pdf").write_bytes(pdf("Repair", "For the staff only."))
     (root / "Manuals/fr/internal/repair.pdf").write_bytes(pdf("Reparation", "Pour les employes."))
     # Plans need no language folder: a drawing is the same for everyone.
     (root / "Plans/flange.dxf").write_bytes(dxf("DEMO FLANGE"))
     # One folder per language, to try the colours and the navigation between files.
-    shutil.copytree(Path(__file__).parent / "source", root / "Source")
+    shutil.copytree(here / "source", root / "Source")
     # The double extension tells a board from an ordinary archive.
     write_gerber(root / "Boards/demo.gerber.zip")
+    # A real board, by others: its folder says where it comes from and under which licence.
+    shutil.copytree(here / "third-party/rp2040-minimal", root / "Boards/RP2040 (third party)")
+    write_schematics(root / "Boards/watering")
     write_xlsx(root / "Boards/parts.xlsx")
     return 0
 

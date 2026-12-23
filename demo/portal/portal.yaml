@@ -38,6 +38,7 @@ access:
   Manuals/fr/internal: staff
   Plans: customers
   Boards: customers
+  Boards/RP2040 (third party): public
   Source: staff
 
 # Order and titles of the top-level folders. The title of a section is encrypted unless it

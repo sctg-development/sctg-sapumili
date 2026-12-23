@@ -23,7 +23,8 @@ the reserved documents are unreadable, for visitors and for the host.
 
 [**Open the demonstration**](https://sctg-development.github.io/sctg-sapumili/): plans, a
 circuit board, a spreadsheet, manuals and source code in several languages. Everything is
-invented, and partly encrypted. The page gives you two public test keys, which open different documents.
+invented, except [one KiCad board](demo/third-party/rp2040-minimal/README.md) published by
+Raspberry Pi Press under an open licence. Some documents are encrypted. The page gives you two public test keys, which open different documents.
 
 ## Try it on your computer
 
@@ -40,11 +41,15 @@ Open the address shown, then sign in with one of the two buttons of the demonstr
 
 ## Status
 
-The project is at its beginning. KiCad files, DWG conversion and
-AI assistance are planned.
+The project is at its beginning. DWG conversion and AI assistance are
+planned.
 See the [limits](docs/security.md#known-limits) before publishing anything confidential.
 
 ## Licence
 
 [SCTG Development Non-Commercial License v2.0](LICENSE.md). The logo is drawn from the
 Noto Sans Canadian Aboriginal font, under the SIL Open Font License 1.1.
+
+This licence does not apply to the work of others: the KiCad viewer in
+[`web/vendor/`](web/vendor/kicanvas/README.md) and the board in
+[`demo/third-party/`](demo/third-party/rp2040-minimal/README.md) keep their own.

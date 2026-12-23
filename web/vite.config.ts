@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { cadAssets } from './cadAssets'
 import { cspPlugin } from './csp'
+import { LICENSES_FILE, licensesPlugin } from './licenses'
 import { portalPlugin } from './portal'
 
 /** Absolute path of a file of this folder, whatever the current directory is. */
@@ -15,7 +16,7 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
   // Sub-folder of the site on its host, with a slash at both ends.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(), portalPlugin(process.env.PORTAL_DIR ?? local('../portal'))],
+  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(), licensesPlugin(), portalPlugin(process.env.PORTAL_DIR ?? local('../portal'))],
   css: {
     // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,
     // instead of stopping the build.
@@ -24,6 +25,8 @@ export default defineConfig({
   build: {
     // Recent browsers only: older ones lack what decryption and the viewers need.
     target: 'es2023',
+    // Notices of the npm packages used by the site.
+    license: { fileName: LICENSES_FILE },
     rollupOptions: {
       input: { main: local('index.html'), cad: local('cad.html') },
     },

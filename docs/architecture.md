@@ -67,6 +67,18 @@ by name, so that the sections and the groups can never reach the public code; a 
 headers. The development server does not have it: check a new viewer or dependency with
 `npm run test:e2e`, which reports each refusal.
 
+### Licences of others
+
+The build writes `licenses.txt`, linked at the bottom of every page. It lists the npm
+packages by itself. Add to `web/licenses.ts` any file that comes from elsewhere.
+
+### KiCad viewer
+
+[KiCanvas](https://kicanvas.org) is not on npm, so its compiled file is in
+`web/vendor/kicanvas`, with the script that builds it again from a fixed version. Our patch
+removes the fonts that it downloads from Google. `KicadViewer.tsx` gives it the files as
+text inside the page: it never requests anything.
+
 ### CAD viewer
 
 It is a Vue application, so it runs in a frame (`cad.html`). The frame says that it is

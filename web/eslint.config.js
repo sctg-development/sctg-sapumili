@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 
 export default defineConfig([
   // Generated or third-party files are not ours to fix.
-  globalIgnores(['dist', 'public']),
+  globalIgnores(['dist', 'public', 'vendor']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommendedTypeChecked, reactHooks.configs.flat['recommended-latest']],
