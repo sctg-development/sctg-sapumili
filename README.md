@@ -19,6 +19,8 @@ the reserved documents are unreadable, for visitors and for the host.
 | [`docs/`](docs/README.md) | Manual |
 | [`scripts/`](scripts) | Checks of the project rules |
 
+An optional [AI assistant](docs/ai.md) explains source code, with the own key of each reader.
+
 ## Try it online
 
 [**Open the demonstration**](https://sctg-development.github.io/sctg-sapumili/): plans, a
@@ -41,7 +43,7 @@ Open the address shown, then sign in with one of the two buttons of the demonstr
 
 ## Status
 
-The project is at its beginning. AI assistance is planned.
+The project is at its beginning.
 See the [limits](docs/security.md#known-limits) before publishing anything confidential.
 
 ## Licence

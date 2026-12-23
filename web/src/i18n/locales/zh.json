@@ -66,5 +66,36 @@
       "pick_definition": "‘{{symbol}}’的定义"
     },
     "truncated": "仅显示前 {{count}} 行。请下载文件以查看全部内容。"
+  },
+  "ai": {
+    "comment": "使用 AI 添加注释",
+    "model": "模型",
+    "settings": "AI 设置",
+    "settings_note": "助手使用您自己的密钥，各服务直接向您收费。密钥以未加密形式保存在此浏览器中：使用此计算机账户的任何人都可以读取。您的文档私钥绝不会被发送。",
+    "key": "API 密钥",
+    "models": "模型，每行一个",
+    "find_models": "列出可用模型",
+    "add_model": "添加模型…",
+    "save": "保存",
+    "forget": "清除密钥",
+    "cancel": "取消",
+    "send": "发送",
+    "confirm": "此文档为私有文档。是否发送至 {{host}}（{{model}}），共 {{count}} 部分？",
+    "progress": "第 {{part}} 部分，共 {{total}} 部分：已接收 {{length}} 个字符",
+    "denied": "发布者不允许对此文档使用 AI 助手。",
+    "version": "版本",
+    "original": "原文",
+    "commented": "含 AI 注释",
+    "unchanged": "由 AI 编写：请核对这些注释。代码本身未更改。",
+    "changed": "注意：AI 还更改了代码本身。请勿复制此版本。",
+    "see_line": "查看第 {{line}} 行",
+    "errors": {
+      "network": "服务无响应，或拒绝来自网页的请求。",
+      "key": "服务拒绝此 API 密钥。",
+      "model": "此模型或地址不存在。",
+      "quota": "已达到限额，或该服务余额不足。",
+      "cut": "回答在结束前中断。未保留任何内容。请重试，或选择能写更长回答的模型。",
+      "server": "服务出错。"
+    }
   }
 }

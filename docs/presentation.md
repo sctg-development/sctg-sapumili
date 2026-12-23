@@ -24,6 +24,7 @@ Start from a copy of [`demo/portal`](../demo/portal/portal.yaml), which uses eve
 | `contact` | `name`, with an optional `url` (https) and `email`, at the bottom of each page |
 | `colors` | `primary`, `background`, `surface`, `border`, written like `"#1a6e42"` |
 | `access` | Who reads each folder, required: see [Publishing](publishing.md#2-choose-who-reads-what) |
+| `ai` | Services of the [AI assistant](ai.md). Without it, the site has no assistant |
 | `sections` | Order, `title` and `description` of the top-level folders |
 
 A text is either the same for everyone, or given per language (`en`, `fr`, `zh`). A missing
@@ -39,8 +40,8 @@ missing logo, primary colour too light for a white text.
 | Part | Read by | Who can see it |
 |---|---|---|
 | `sections` | `rencrypt encrypt --portal` | Those who can read a document of the section |
-| `access` | `rencrypt encrypt --portal` | Nobody: it is never published |
-| Everything else, and `home.*.md` | The build of the site, with `PORTAL_DIR` | Everyone |
+| `access`, `ai.denied_groups` | `rencrypt encrypt --portal` | Nobody: they are never published |
+| Everything else, including `ai.endpoints`, and `home.*.md` | The build of the site, with `PORTAL_DIR` | Everyone |
 
 **Never write anything confidential in the home texts, the title or the tagline.**
 

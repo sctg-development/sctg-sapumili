@@ -45,6 +45,8 @@ export interface Manifest {
   groups?: string[]
   /** Rank of the sections that this group can see. Only in the lists of the groups. */
   sectionOrder?: Record<string, number>
+  /** True when the documents of this list must not be sent to an AI service. */
+  aiDenied?: boolean
 }
 
 /** Everything that the reader can open, gathered from one or more lists. */
@@ -52,6 +54,8 @@ export interface FileTree {
   tree: FileNode[]
   /** A chunk can exist in several lists, each with the symbols of its own files. */
   codeIndexes: Record<string, string[]>
+  /** Paths of the documents that must not be sent to an AI service. */
+  aiDenied: ReadonlySet<string>
 }
 
 /** Identity of the reader. It must never be written to disk nor sent anywhere. */

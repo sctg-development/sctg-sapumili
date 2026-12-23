@@ -2,6 +2,7 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 /** Gathers the public list and those that the key opens into a single tree. */
 import type { FileNode, FileTree, Manifest } from '../types'
+import { flattenNodes } from './tree'
 
 /** Compares names like `rencrypt`, by character code, so that the order never changes. */
 function compareNames(left: FileNode, right: FileNode): number {
@@ -45,11 +46,15 @@ export function mergeManifests(lists: Manifest[]): FileTree {
   for (const [name, path] of lists.flatMap((list) => Object.entries(list.codeIndexes ?? {}))) {
     codeIndexes[name] = [...(codeIndexes[name] ?? []), path]
   }
+  // Kept by document: once merged, nothing tells from which list a file comes.
+  const aiDenied = new Set(lists.filter((list) => list.aiDenied)
+    .flatMap((list) => flattenNodes(list.tree).flatMap((node) => node.path ?? [])))
   // A list alone is already in the chosen order, and has no ranks.
-  if (lists.length === 1) return { tree: lists[0].tree, codeIndexes }
+  if (lists.length === 1) return { tree: lists[0].tree, codeIndexes, aiDenied }
   return {
     // `sort` is stable, so nodes of equal rank keep the alphabetical order.
     tree: mergeNodes(lists.map((list) => list.tree)).sort((left, right) => rank(left) - rank(right)),
     codeIndexes,
+    aiDenied,
   }
 }

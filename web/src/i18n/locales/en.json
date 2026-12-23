@@ -66,5 +66,36 @@
       "pick_definition": "Definitions of ‘{{symbol}}’"
     },
     "truncated": "Only the first {{count}} rows are shown. Download the file to see them all."
+  },
+  "ai": {
+    "comment": "Comment with AI",
+    "model": "Model",
+    "settings": "AI settings",
+    "settings_note": "The assistant works with your own keys, and each service charges you directly. The keys stay in this browser, not encrypted: anyone who uses this computer account can read them. Your private key for the documents is never sent.",
+    "key": "API key",
+    "models": "Models, one per line",
+    "find_models": "List the available models",
+    "add_model": "Add a model…",
+    "save": "Save",
+    "forget": "Erase the keys",
+    "cancel": "Cancel",
+    "send": "Send",
+    "confirm": "This document is private. Send it to {{host}} ({{model}}), in {{count}} part(s)?",
+    "progress": "Part {{part}} of {{total}}: {{length}} characters received",
+    "denied": "The publisher does not allow the AI assistant for this document.",
+    "version": "Version",
+    "original": "Original",
+    "commented": "With AI comments",
+    "unchanged": "Written by an AI: check these comments. The code itself was not changed.",
+    "changed": "Careful: the AI also changed the code itself. Do not copy this version.",
+    "see_line": "See line {{line}}",
+    "errors": {
+      "network": "The service does not answer, or refuses requests from a web page.",
+      "key": "The service refuses this API key.",
+      "model": "This model or this address does not exist.",
+      "quota": "Limit reached, or no credit left at this service.",
+      "cut": "The answer stopped before the end. Nothing was kept. Try again, or choose a model that writes longer answers.",
+      "server": "The service failed."
+    }
   }
 }

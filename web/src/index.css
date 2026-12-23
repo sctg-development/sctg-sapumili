@@ -186,3 +186,7 @@ html, body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
 }
+
+/* Small buttons of the AI assistant, discreet next to the code. */
+.ai-button { border: 1px solid var(--border); border-radius: 0.25rem; padding: 0.1rem 0.5rem; background: var(--surface); }
+.ai-button:hover, .ai-button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); }

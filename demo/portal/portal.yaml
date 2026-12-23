@@ -41,6 +41,22 @@ access:
   Boards/RP2040 (third party): public
   Source: staff
 
+# AI assistant, which adds comments to source code with the key of the reader. Without this
+# part, the site has no assistant and refuses to contact any other server.
+ai:
+  # The only services that the site may contact, all with the protocol of OpenAI.
+  endpoints:
+    - name: OpenAI
+      url: https://api.openai.com/v1
+      # `models: [...]` can suggest some names. Readers can also choose their own.
+    - name: OpenRouter
+      url: https://openrouter.ai/api/v1
+    # On the computer of the reader: the documents never leave it.
+    - name: Ollama (this computer)
+      url: http://localhost:11434/v1
+  # Groups whose documents must not be sent, even with the agreement of the reader.
+  denied_groups: [customers]
+
 # Order and titles of the top-level folders. The title of a section is encrypted unless it
 # has a public document.
 sections:

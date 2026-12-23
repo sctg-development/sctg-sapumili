@@ -70,6 +70,15 @@ by name, so that the sections and the groups can never reach the public code; a 
 headers. The development server does not have it: check a new viewer or dependency with
 `npm run test:e2e`, which reports each refusal.
 
+### AI assistant
+
+- `services/aiChat.ts` speaks the protocol of OpenAI. An answer that stops before its end is
+  an error, never a result.
+- `lib/aiComments.ts` cuts large files, then compares the code before and after with the
+  grammars of the editor. Comments and empty lines are ignored.
+- `web/csp.ts` adds the addresses of `portal.yaml` to the policy of the main page only.
+- `rencrypt` writes `aiDenied` in the list of each group that refuses the assistant.
+
 ### Licences of others
 
 The build writes `licenses.txt`, linked at the bottom of every page. It lists the npm

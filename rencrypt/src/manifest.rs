@@ -20,7 +20,7 @@ use crate::{
     keys,
     naming::{GroupNames, NameSecret},
     output::MessageLevel,
-    portal::{Section, apply_sections, check_sections, load_portal},
+    portal::{Section, apply_sections, check_denied_groups, check_sections, load_portal},
 };
 use age::x25519::{Identity, Recipient};
 use anyhow::{Context, bail};
@@ -64,6 +64,10 @@ pub struct Manifest {
     /// the lists. Only in the encrypted lists. See [`draw_ranks`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
     pub section_order: BTreeMap<String, u32>,
+    /// True when the viewer must not offer to send these documents to an AI service.
+    /// Only in the encrypted lists: it would say something about the group.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub ai_denied: bool,
 }
 
 impl Manifest {
@@ -82,6 +86,7 @@ impl Manifest {
             code_indexes: BTreeMap::new(),
             groups: Vec::new(),
             section_order: BTreeMap::new(),
+            ai_denied: false,
         })
     }
 }
@@ -184,6 +189,11 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     let trees = std::iter::once(&public_tree).chain(&group_trees);
     check_sections(trees.flatten(), &portal.sections)?;
 
+    check_denied_groups(
+        &portal.ai.denied_groups,
+        groups.iter().map(|(name, ..)| name),
+    )?;
+
     let mut writer = Writer::new(options);
     // Names of the public files are plain digests: there is nothing to hide.
     let mut library = publish(&mut writer, public, &portal.sections, None)?;
@@ -197,6 +207,7 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
             let lock = Lock { names, recipients };
             let mut list = publish(&mut writer, files, &portal.sections, Some(&lock))?;
             list.section_order = section_order(&library, &list, &portal.sections, &ranks);
+            list.ai_denied = portal.ai.denied_groups.contains(&group);
             let json = serde_json::to_vec(&list).context("cannot serialize a group list")?;
             library
                 .groups

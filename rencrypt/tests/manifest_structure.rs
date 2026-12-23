@@ -124,3 +124,29 @@ fn index_chunks_are_named_after_their_content() {
     // The function moved by one line, so the old index would point to the wrong place.
     assert_ne!(first, publish("\nfn calibrate() {}\n"));
 }
+
+/// The viewer obeys this mark, so a mistake would send documents that must stay here.
+#[test]
+fn list_tells_which_groups_refuse_the_ai() {
+    let project = Project::new(
+        &[("A/a.rs", "a"), ("B/b.rs", "b")],
+        "{ A: staff, B: partners }",
+        &["staff", "partners"],
+    );
+    // The services are not checked here: the build of the site does it.
+    let access = "access: { A: staff, B: partners }\n";
+    // Cut before the key, which the second part of the test writes wrongly.
+    let ai = "ai: { endpoints: [{ name: x, url: y }], denied_groups";
+    project.write("portal.yaml", &format!("{access}{ai}: [partners] }}\n"));
+    project.publish().success();
+    assert!(project.group_lists("partners")[0].ai_denied);
+    assert!(!project.group_lists("staff")[0].ai_denied);
+    // Visitors must not learn that such a group exists.
+    assert!(!project.visible_text().contains("aiDenied"));
+
+    // Mistakes in the key, then in the name of the group: both would allow everything.
+    for mistake in [": [partner] }", "s: [partners] }"] {
+        project.write("portal.yaml", &format!("{access}{ai}{mistake}\n"));
+        project.publish().failure();
+    }
+}

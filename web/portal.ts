@@ -5,13 +5,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Plugin } from 'vite'
 import { parse } from 'yaml'
-import type { Localized, Portal } from './src/lib/portal'
+import type { AiEndpoint, Localized, Portal } from './src/lib/portal'
 
 /** Languages of the interface. The order is the one of the fallback. */
 const LANGUAGES = ['en', 'fr', 'zh'] as const
 
 /** Keys of `portal.yaml`. `sections` and `access` are only read by `rencrypt`. */
-const KEYS = ['title', 'tagline', 'logo', 'contact', 'colors', 'sections', 'access']
+const KEYS = ['title', 'tagline', 'logo', 'contact', 'colors', 'sections', 'access', 'ai']
 
 /**
  * Colours that can be chosen, with the style variables that depend on each of them.
@@ -88,6 +88,35 @@ function readContact(value: Record<string, unknown>): Portal['contact'] {
 }
 
 /**
+ * Form of the address of an AI service.
+ *
+ * It is copied into the security policy, where a space, a `;` or a `*` would open more than
+ * wanted. Only `https`, as the key of the reader travels with each request, or a program
+ * running on the computer of the reader, such as Ollama.
+ */
+const AI_URL = /^(https:\/\/[a-z0-9.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w.~-]+)*$/i
+
+/** Tells whether a value is a list of texts. */
+const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+/** Reads the AI services. The groups without AI are checked but never published. */
+function readAi(value: Record<string, unknown>): AiEndpoint[] {
+  checkKeys(value, ['endpoints', 'denied_groups'], 'ai')
+  if (!isTextList(value.denied_groups ?? [])) throw new Error('portal.yaml: "denied_groups" must be a list of groups')
+  if (!Array.isArray(value.endpoints) || value.endpoints.length === 0) throw new Error('portal.yaml: "ai" needs a list of "endpoints"')
+  return value.endpoints.map((endpoint: Record<string, unknown>) => {
+    checkKeys(endpoint, ['name', 'url', 'models'], 'ai.endpoints')
+    const { name, url, models = [] } = endpoint
+    if (typeof name !== 'string' || !name) throw new Error('portal.yaml: each AI endpoint needs a "name"')
+    if (typeof url !== 'string' || !AI_URL.test(url)) {
+      throw new Error(`portal.yaml: the address of "${name}" must look like https://host/v1, or http://localhost:11434/v1, without a final slash`)
+    }
+    if (!isTextList(models)) throw new Error(`portal.yaml: "models" of "${name}" must be a list of names`)
+    return { name, url, models }
+  })
+}
+
+/**
  * Reads and checks the presentation of a site.
  *
  * @param directory - Folder with `portal.yaml`, one `home.<language>.md` per language and,
@@ -119,6 +148,7 @@ export function loadPortal(directory: string): LoadedPortal {
       title: readLocalized(data.title, 'title'),
       ...(data.tagline ? { tagline: readLocalized(data.tagline, 'tagline') } : {}),
       ...(data.contact ? { contact: readContact(data.contact as Record<string, unknown>) } : {}),
+      ...(data.ai ? { ai: readAi(data.ai as Record<string, unknown>) } : {}),
       logo: logoFile ? `portal/${basename(logoFile)}` : 'logo.svg',
       home,
     },

@@ -8,15 +8,19 @@ import { defineConfig } from 'vitest/config'
 import { cadAssets } from './cadAssets'
 import { cspPlugin } from './csp'
 import { LICENSES_FILE, licensesPlugin } from './licenses'
-import { portalPlugin } from './portal'
+import { loadPortal, portalPlugin } from './portal'
 
 /** Absolute path of a file of this folder, whatever the current directory is. */
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
+/** Folder with the presentation of the project to show. */
+const portalDirectory = process.env.PORTAL_DIR ?? local('../portal')
+const aiUrls = (loadPortal(portalDirectory).portal.ai ?? []).map(({ url }) => url)
+
 export default defineConfig({
   // Sub-folder of the site on its host, with a slash at both ends.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(), licensesPlugin(), portalPlugin(process.env.PORTAL_DIR ?? local('../portal'))],
+  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(aiUrls), licensesPlugin(), portalPlugin(portalDirectory)],
   css: {
     // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,
     // instead of stopping the build.

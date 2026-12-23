@@ -6,6 +6,15 @@ import type { FileNode, Language } from '../types'
 /** Text that is either the same for everyone or given per language. */
 export type Localized = string | Partial<Record<Language, string>>
 
+/** AI service that the site is allowed to contact. */
+export interface AiEndpoint {
+  name: string
+  /** Address before `/chat/completions`, without a final slash. */
+  url: string
+  /** Models offered at first. Each reader can change them. */
+  models: string[]
+}
+
 /**
  * What everyone can read before signing in.
  *
@@ -18,6 +27,8 @@ export interface Portal {
   /** Address of the logo, relative to the root of the site. */
   logo: string
   contact?: { name: string; url?: string; email?: string }
+  /** Services of the AI assistant. Without them, the site has no assistant. */
+  ai?: AiEndpoint[]
   /** Text of the home page, in Markdown. */
   home: Localized
 }

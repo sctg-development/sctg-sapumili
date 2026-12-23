@@ -14,14 +14,16 @@ const staff = readKey('staff')
 const customer = readKey('customer')
 
 /** Requests and errors that must make any test fail. */
-const test = base.extend<{ problems: string[] }>({
-  problems: [async ({ page, baseURL }, use) => {
+const test = base.extend<{ problems: string[]; allowed: string }>({
+  // Start of the only external addresses that a test may contact: none by default.
+  allowed: ['', { option: true }],
+  problems: [async ({ page, baseURL, allowed }, use) => {
     // Collected and checked at the end, so that one run reports every problem.
     const problems: string[] = []
     page.on('request', (request) => {
       // `blob:` and `data:` addresses stay inside the browser.
       const url = request.url()
-      if (/^(https?|wss?):/.test(url) && !url.startsWith(baseURL!)) problems.push(`external request: ${url}`)
+      if (/^(https?|wss?):/.test(url) && !url.startsWith(baseURL!) && !(allowed && url.startsWith(allowed))) problems.push(`external request: ${url}`)
     })
     page.on('response', (response) => {
       if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
@@ -283,4 +285,90 @@ test('damaged kicad file', async ({ page }) => {
   await page.getByRole('button', { name: '.kicad_pcb' }).click()
   // A message, not an empty board, which a reader could believe.
   await expect(page.getByRole('alert')).toBeVisible()
+})
+
+// The most sensitive feature: the only one that sends documents to another server.
+test.describe('ai assistant', () => {
+  // One of the addresses of `demo/portal/portal.yaml`, hence allowed by the policy.
+  const service = 'https://api.openai.com/v1'
+  test.use({ allowed: `${service}/` })
+
+  /** Replaces the service: these tests must neither cost money nor need a connection. */
+  async function fakeService(page: Page, transform: (code: string) => string) {
+        // Everything that leaves, to be searched for secrets.
+    const bodies: string[] = []
+    // As a real service, which must accept requests from other sites.
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    await page.route(`${service}/**`, async (route) => {
+      if (route.request().url().endsWith('/models')) return route.fulfill({ headers, json: { data: [{ id: 'invented-model' }] } })
+      const body = route.request().postData()!
+      bodies.push(body)
+            // The code comes after the name of the file and an empty line.
+      const { messages } = JSON.parse(body) as { messages: { content: string }[] }
+      const answer = transform(messages[1].content.split('\n\n').slice(1).join('\n\n'))
+      // Two pieces, as an answer never comes at once.
+      const events = [answer.slice(0, 20), answer.slice(20)].map((content) => ({ choices: [{ delta: { content } }] }))
+      const lines = [...events, { choices: [{ delta: {}, finish_reason: 'stop' }] }].map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      await route.fulfill({ headers: { ...headers, 'content-type': 'text/event-stream' }, body: `${lines.join('')}data: [DONE]\n\n` })
+    })
+    return bodies
+  }
+
+  /** Opens a private source file, enters a key and picks a model from the list. */
+  async function prepare(page: Page) {
+    await openDocument(page, 'Source code', '.rs')
+        // The grammar must be loaded, as it is used to compare the two versions.
+    await expect(page.locator('.monaco-editor .view-line').first()).toBeVisible()
+    // Without any key, the main button leads to the settings.
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+        // Each service has its own fields, with the same labels.
+    const form = page.getByRole('group', { name: 'OpenAI' })
+    await form.getByLabel('API key').fill('invented-api-key')
+    await form.getByRole('button', { name: 'List the available models' }).click()
+    await form.getByLabel('Add a model').selectOption('invented-model')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+
+  test('comments a private file after an agreement', async ({ page }) => {
+    const bodies = await fakeService(page, (code) => `// Added by the fake service.\n${code}`)
+    await prepare(page)
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    // The reader is told who receives the document, and nothing has left yet.
+    await expect(page.getByText('This document is private')).toContainText('api.openai.com')
+    expect(bodies).toEqual([])
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.locator('.view-lines')).toContainText('Added by the fake service')
+    await expect(page.getByText('The code itself was not changed')).toBeVisible()
+    await page.screenshot({ path: 'test-results/ai.png' })
+
+    // The key of the documents, in the request or on the disk, would be a disaster.
+    const stored = await page.evaluate(() => JSON.stringify(localStorage))
+    expect(bodies.join() + stored).not.toContain('AGE-SECRET-KEY')
+    // The settings are kept, but not the result, which comes from an encrypted document.
+    expect(stored).toContain('invented-model')
+    expect(stored).not.toContain('Added by')
+
+    await page.getByRole('button', { name: 'Original' }).click()
+    await expect(page.locator('.view-lines')).not.toContainText('Added by the fake service')
+  })
+
+  test('reports a change of the code', async ({ page }) => {
+    // Subtle on purpose: one line is lost, as real models do.
+    await fakeService(page, (code) => code.split('\n').filter((line) => line.trim() !== '}').join('\n'))
+    await prepare(page)
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.getByText('also changed the code')).toBeVisible()
+    await page.screenshot({ path: 'test-results/ai-changed.png' })
+  })
+
+    // The part of the policy that no unit test can prove: what the browser really does.
+  test('only the listed address is allowed', async ({ page, problems }) => {
+    await page.goto('')
+    // Same host, other folder: a stolen key could be left there.
+    expect(await page.evaluate(() => fetch('https://api.openai.com/other').then(() => 'sent', () => 'refused'))).toBe('refused')
+    // This refusal was wanted. The array is emptied so that the fixture does not report it.
+    expect(problems.splice(0).join()).toContain('connect-src refused')
+  })
 })

@@ -66,5 +66,36 @@
       "pick_definition": "Définitions de ‘{{symbol}}’"
     },
     "truncated": "Seules les {{count}} premières lignes sont affichées. Téléchargez le fichier pour tout voir."
+  },
+  "ai": {
+    "comment": "Commenter avec l'IA",
+    "model": "Modèle",
+    "settings": "Réglages de l'IA",
+    "settings_note": "L'assistant utilise vos propres clés, et chaque service vous facture directement. Les clés restent dans ce navigateur, sans chiffrement : toute personne qui utilise cette session d'ordinateur peut les lire. Votre clé privée des documents n'est jamais envoyée.",
+    "key": "Clé d'API",
+    "models": "Modèles, un par ligne",
+    "find_models": "Lister les modèles disponibles",
+    "add_model": "Ajouter un modèle…",
+    "save": "Enregistrer",
+    "forget": "Effacer les clés",
+    "cancel": "Annuler",
+    "send": "Envoyer",
+    "confirm": "Ce document est privé. L'envoyer à {{host}} ({{model}}), en {{count}} partie(s) ?",
+    "progress": "Partie {{part}} sur {{total}} : {{length}} caractères reçus",
+    "denied": "L'éditeur du site n'autorise pas l'assistant IA pour ce document.",
+    "version": "Version",
+    "original": "Original",
+    "commented": "Avec commentaires de l'IA",
+    "unchanged": "Écrit par une IA : vérifiez ces commentaires. Le code lui-même n'a pas changé.",
+    "changed": "Attention : l'IA a aussi modifié le code lui-même. Ne copiez pas cette version.",
+    "see_line": "Voir la ligne {{line}}",
+    "errors": {
+      "network": "Le service ne répond pas, ou refuse les requêtes d'une page web.",
+      "key": "Le service refuse cette clé d'API.",
+      "model": "Ce modèle ou cette adresse n'existe pas.",
+      "quota": "Limite atteinte, ou plus de crédit chez ce service.",
+      "cut": "La réponse s'est arrêtée avant la fin. Rien n'a été gardé. Réessayez, ou choisissez un modèle qui écrit de plus longues réponses.",
+      "server": "Le service a échoué."
+    }
   }
 }

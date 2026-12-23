@@ -50,6 +50,27 @@ describe('loadPortal', () => {
   })
 })
 
+describe('ai services', () => {
+  /** Reads a site with one service at this address. */
+  const service = (url: string) => load(`title: Site\nai: { endpoints: [{ name: A, url: "${url}" }], denied_groups: [big-customer] }`)
+
+  // The build needs the addresses, and only them.
+  it('publishes the services but not the groups', () => {
+    const { portal } = service('http://localhost:11434/v1')
+    expect(portal.ai).toEqual([{ name: 'A', url: 'http://localhost:11434/v1', models: [] }])
+    expect(JSON.stringify(portal)).not.toContain('big-customer')
+    // Most sites have no assistant.
+    expect(load('title: Site').portal.ai).toBeUndefined()
+  })
+
+  it('refuses addresses that would weaken the security policy', () => {
+    // Clear text on the network, any host, a second rule, then a slash that would double.
+    for (const url of ['http://ai.example/v1', 'https://*.example/v1', "https://a.example; script-src *", 'https://a.example/v1/']) {
+      expect(() => service(url)).toThrow('must look like')
+    }
+  })
+})
+
 describe('localize', () => {
   it('falls back to English, then to any language', () => {
     expect(localize({ en: 'Plans', fr: 'Dessins' }, 'fr')).toBe('Dessins')

@@ -8,7 +8,7 @@
 
 use crate::file_tree::ManifestNode;
 use anyhow::{Context, bail};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -50,6 +50,21 @@ pub struct Section {
     pub description: Option<Localized>,
 }
 
+/// Rules about the AI assistant of the viewer.
+///
+/// Unknown keys are refused: a typing error in `denied_groups` would silently allow the
+/// documents of a group to be sent to an AI service.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ai {
+    /// Services offered to the readers. Only the build of the site uses them.
+    #[serde(default)]
+    pub endpoints: IgnoredAny,
+    /// Groups whose documents must not be sent to an AI service.
+    #[serde(default)]
+    pub denied_groups: BTreeSet<String>,
+}
+
 /// Part of `portal.yaml` used by this tool. Other keys are checked by the web build.
 #[derive(Debug, Default, Deserialize)]
 pub struct Portal {
@@ -59,6 +74,9 @@ pub struct Portal {
     /// Folder or file, relative to the root, then `public` or the name of a group.
     #[serde(default)]
     pub access: BTreeMap<String, String>,
+    /// AI assistant. Absent from most sites, which then have none.
+    #[serde(default)]
+    pub ai: Ai,
 }
 
 /// Reads a `portal.yaml` file.
@@ -87,6 +105,22 @@ pub fn load_portal(path: &Path) -> anyhow::Result<Portal> {
 /// Returns an error for a wrong syntax, an unknown key in a section, or a key given twice.
 pub fn parse_portal(text: &str) -> anyhow::Result<Portal> {
     Ok(serde_saphyr::from_str(text)?)
+}
+
+/// Checks that the groups without AI are groups of this site.
+///
+/// # Errors
+///
+/// Returns an error for a group that has no document, which is nearly always a typing error.
+pub fn check_denied_groups<'a>(
+    denied: &BTreeSet<String>,
+    groups: impl Iterator<Item = &'a String>,
+) -> anyhow::Result<()> {
+    let known: BTreeSet<_> = groups.collect();
+    if let Some(group) = denied.iter().find(|group| !known.contains(group)) {
+        bail!("\"{group}\" in ai.denied_groups is not a group with documents");
+    }
+    Ok(())
 }
 
 /// Checks the sections against the folders of all the audiences together.

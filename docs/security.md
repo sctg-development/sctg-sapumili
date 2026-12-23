@@ -28,7 +28,8 @@ In the browser:
   scripts;
 - fonts, workers and the editor come from the site itself;
 - a content security policy, in `web/csp.ts`, refuses scripts written in a page or coming
-  from another server, and any message to another server. The browser tests attack the
+  from another server, and any message to another server, except the AI services listed in
+  `portal.yaml`. The browser tests attack the
   site to check it, and fail when an ordinary page breaks one of these rules.
 
 ## Known limits
@@ -48,6 +49,8 @@ In the browser:
 - **The address must not be shared.** All the sites under the same host name, such as
   `name.github.io`, can read each other's browser storage. Give a confidential site its
   own domain name.
+- **The AI assistant sends documents outside.** Read [its page](ai.md#what-to-know-first)
+  before you allow it. Without `ai` in `portal.yaml`, no other server can be contacted.
 - **The demonstration is not protected.** Its private keys, `demo/test-key-*.txt`, and
   its name secret are public on purpose. Never encrypt a real document for them.
 - **The Gerber viewer contains statistics code** from its authors. It is disabled, and
