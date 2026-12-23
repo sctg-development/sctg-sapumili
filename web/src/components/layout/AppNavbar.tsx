@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 import { Button } from '@heroui/react'
-import { LogOut } from 'lucide-react'
+import { LogOut, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -59,6 +59,13 @@ export default function AppNavbar() {
             </NavLink>
           ))}
         </div>
+        {/* Absent from the sites published without an index: it would find nothing. */}
+        {(manifest.tree?.search.length ?? 0) > 0 && (
+          // An icon is enough here, and leaves the room to the sections.
+          <NavLink to="/search" aria-label={t('search.title')} title={t('search.title')} className="p-2 text-ink-600 hover:text-ink-800 shrink-0">
+            <Search className="size-4" />
+          </NavLink>
+        )}
         {/* Flags would be simpler to spot, but a language is not a country. */}
         <div className="flex border border-border rounded overflow-hidden shrink-0">
           {LANGUAGES.map(({ code, label }) => (

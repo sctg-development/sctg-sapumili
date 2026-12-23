@@ -104,7 +104,7 @@ pub fn is_indexable_source(path: impl AsRef<Path>) -> bool {
 /// Old Windows tools used the encoding of the computer, without any mark. Each byte then
 /// becomes one letter. A few punctuation signs differ from the viewer, which does not
 /// matter here: only names, lines and columns are kept.
-fn decode_text(bytes: &[u8]) -> Cow<'_, str> {
+pub(crate) fn decode_text(bytes: &[u8]) -> Cow<'_, str> {
     let utf16 = |read: fn([u8; 2]) -> u16| {
         // The mark itself is skipped: it is not a part of the first line.
         let units = bytes[2..].as_chunks::<2>().0.iter().map(|pair| read(*pair));

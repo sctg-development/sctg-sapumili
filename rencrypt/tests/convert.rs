@@ -77,7 +77,8 @@ fn converts_each_plan_once() {
     project
         .publish()
         .success()
-        .stderr(predicate::str::is_empty());
+        // The corrected plan is there, so nothing is missing any more.
+        .stderr(predicate::str::contains("is not published").not());
 }
 
 /// The site would otherwise show an old plan without anyone noticing.

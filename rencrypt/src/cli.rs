@@ -160,7 +160,7 @@ pub struct EncryptArgs {
     /// Portal file giving the access rules, and the titles of the sections.
     #[arg(long)]
     pub portal: PathBuf,
-    /// Skip the symbol index used by "go to definition".
+    /// Skip the symbol index used by "go to definition", and the index of the search.
     #[arg(long)]
     pub skip_indexing: bool,
     /// Check everything and print the planned work, without writing any file.

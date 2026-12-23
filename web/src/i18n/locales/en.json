@@ -54,6 +54,18 @@
     "document_language": "Document language",
     "section_missing": "This section does not exist, or needs a key."
   },
+  "search": {
+    "title": "Search",
+    "label": "Search in all the documents",
+    "placeholder": "Reference, name, word...",
+    "hint": "Capital letters and accents do not matter. All the words must be in the document.",
+    "none": "No document contains all these words.",
+    "count": "{{count}} document(s) found",
+    "more": "Only the first {{count}} are shown. Add a word to be more precise.",
+    "place": "page or sheet {{places}}",
+    "error": "Unable to read the search index.",
+    "loading": "Preparing the search..."
+  },
   "viewer": {
     "loading": "Loading viewer...",
     "error": "Unable to display this file.",

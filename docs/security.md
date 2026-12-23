@@ -13,7 +13,7 @@ years. Keys of the previous format are refused.
 | Without a key, or with the key of another group | |
 |---|---|
 | Public documents, and the public texts of `portal.yaml` | visible |
-| Contents, names, folders, titles and symbols of private documents | hidden |
+| Contents, names, folders, titles, symbols and search index of private documents | hidden |
 | Names of the groups | hidden |
 | Number of readers, number of different sets of rights, sizes, dates | **visible** |
 

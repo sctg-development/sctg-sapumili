@@ -3,13 +3,13 @@
 import { Button } from '@heroui/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import DocumentBrowser from '../components/files/DocumentBrowser'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../context/LibraryContext'
 import { toLanguage } from '../i18n'
 import { nodeTitle } from '../lib/portal'
-import { sectionLanguages, sectionNodes } from '../lib/tree'
+import { flattenNodes, sectionLanguages, sectionNodes } from '../lib/tree'
 import type { Language } from '../types'
 
 /** Page of one section, that is one top-level folder of the published tree. */
@@ -25,7 +25,11 @@ export default function Section() {
   // Undefined while the manifest loads, or when a bookmark names a removed section.
   const section = manifest.tree?.tree.find((node) => node.id === sectionId)
   const languages = useMemo(() => (section ? sectionLanguages(section) : []), [section])
-  const wanted = chosen ?? toLanguage(i18n.language)
+  // A result of the search leads to one document, which may be in another language.
+  const [parameters] = useSearchParams()
+  const file = parameters.get('file')
+  const fileLanguage = languages.find((code) => section && flattenNodes(sectionNodes(section, code)).some((node) => node.path === file))
+  const wanted = chosen ?? fileLanguage ?? toLanguage(i18n.language)
   // Not every document is translated: fall back to a language that exists.
   const language = languages.includes(wanted) ? wanted : languages[0] ?? null
   // Memoized because the browser below reacts to a change of this array.
@@ -68,9 +72,9 @@ export default function Section() {
           </div>
         )}
       </div>
-      {/* The key resets the open document and the selection in each section, but not
-          when only the language changes. */}
-      <DocumentBrowser key={sectionId} nodes={nodes} />
+      {/* The key resets the open document and the selection in each section, and for each
+          result of a search, but not when only the language changes. */}
+      <DocumentBrowser key={`${sectionId} ${file}`} nodes={nodes} initialPath={file} />
     </div>
   )
 }

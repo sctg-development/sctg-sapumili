@@ -11,6 +11,7 @@ pub mod age_crypto;
 pub mod cli;
 pub mod code_index;
 pub mod convert;
+pub mod document_text;
 pub mod file_tree;
 pub mod groups;
 pub mod hash;
@@ -19,5 +20,6 @@ pub mod manifest;
 pub mod naming;
 pub mod output;
 pub mod portal;
+pub mod search_index;
 
 pub use cli::{Cli, Command};

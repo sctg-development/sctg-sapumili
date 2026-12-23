@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { useTranslation } from 'react-i18next'
 import { useLibrary } from '../../context/LibraryContext'
 import { useOpenFile } from '../../hooks/useOpenFile'
-import { findCounterpart } from '../../lib/tree'
+import { findCounterpart, flattenNodes } from '../../lib/tree'
 import type { FileNode, FocusLocation } from '../../types'
 import FileViewer from '../viewers/FileViewer'
 import BatchDownload from './BatchDownload'
@@ -25,8 +25,9 @@ function Notice({ children }: { children: ReactNode }) {
  * Tree of documents on the left, open document on the right.
  *
  * @param props.nodes - Documents to show, already filtered by section and language.
+ * @param props.initialPath - Document to open at the start, from a result of the search.
  */
-export default function DocumentBrowser({ nodes }: { nodes: FileNode[] }) {
+export default function DocumentBrowser({ nodes, initialPath }: { nodes: FileNode[]; initialPath?: string | null }) {
   const { t } = useTranslation()
   const { manifest, files } = useLibrary()
   const { file, open, close } = useOpenFile(files.read)
@@ -53,6 +54,16 @@ export default function DocumentBrowser({ nodes }: { nodes: FileNode[] }) {
     // Leaving the old document on screen would suggest that it is the translation.
     else close()
   }, [nodes, open, close])
+
+  // The list may arrive after the page, so this waits for it. Only once: the reader must then
+  // be able to open something else.
+  const pendingPath = useRef(initialPath)
+  useEffect(() => {
+    const node = pendingPath.current && flattenNodes(nodes).find(({ path }) => path === pendingPath.current)
+    if (!node) return
+    pendingPath.current = null
+    void open(node)
+  }, [nodes, open])
 
   const handleSelect = useCallback((paths: string[], isSelected: boolean) => {
     setSelected((current) => {

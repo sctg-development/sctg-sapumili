@@ -39,6 +39,12 @@ serde-saphyr = "3.1.0"
 hmac = "0.12"
 # Random numbers of the operating system, for the secret of the names.
 getrandom = { version = "0.3", features = ["std"] }
+# Text of the documents, for the search. Both read files without any other program.
+pdf-extract = "0.12.1"
+calamine = "0.40.0"
+# Index of the words: accents removed, then compressed, as encrypted files cannot be.
+unicode-normalization = "0.1.25"
+flate2 = "1.1"
 
 [dev-dependencies]
 # The integration tests run the real binary in a temporary folder.

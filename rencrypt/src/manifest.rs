@@ -22,6 +22,7 @@ use crate::{
     naming::{GroupNames, NameSecret},
     output::MessageLevel,
     portal::{Section, apply_sections, check_denied_groups, check_sections, load_portal},
+    search_index::build_search_index,
 };
 use age::{pq, secrecy::ExposeSecret};
 use anyhow::{Context, bail};
@@ -57,6 +58,9 @@ pub struct Manifest {
     /// Location of each chunk of the symbol index, by virtual name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
     pub code_indexes: BTreeMap<String, String>,
+    /// Location of the index of the words, see [`crate::search_index`].
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub search: Option<String>,
     /// Keyrings, see [`crate::groups`]. Only in the public list. Their names say nothing
     /// about the readers: a browser finds its own by trying to open each of them.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
@@ -85,6 +89,7 @@ impl Manifest {
                 .context("cannot format UTC timestamp")?,
             tree,
             code_indexes: BTreeMap::new(),
+            search: None,
             keyrings: Vec::new(),
             section_order: BTreeMap::new(),
             ai_denied: false,
@@ -109,7 +114,7 @@ pub struct EncryptOptions {
     pub portal: PathBuf,
     /// Folder to publish.
     pub output: PathBuf,
-    /// Skips the symbol index used by "go to definition".
+    /// Skips the symbol index used by "go to definition", and the index of the words.
     pub skip_indexing: bool,
     /// Checks everything and prints the work, without writing any file.
     pub dry_run: bool,
@@ -308,6 +313,7 @@ fn publish(
     let mut tree = build_manifest_tree(&files);
     set_paths(&mut tree, folder);
     let mut list = Manifest::new(apply_sections(tree, sections))?;
+    // Both indexes only hold the documents of this audience, so they reveal nothing else.
     if !writer.options.skip_indexing {
         for (prefix, chunk) in chunk_code_index(build_code_index(&files)?) {
             let json = serde_json::to_vec(&chunk).context("cannot serialize a symbol index")?;
@@ -317,6 +323,15 @@ fn publish(
             list.code_indexes
                 .insert(format!("index_{prefix}.json"), path);
         }
+        // After the names were replaced: the results lead to the published files.
+        let documents = build_search_index(&files)?;
+        // Useful to the publisher, who would otherwise look for this document in vain.
+        if writer.options.message_level.allows_info() {
+            for warning in &documents.warnings {
+                eprintln!("warning: not searchable by its text: {warning}");
+            }
+        }
+        list.search = Some(writer.write_content(&documents.index.to_bytes()?, lock)?);
     }
     Ok(list)
 }

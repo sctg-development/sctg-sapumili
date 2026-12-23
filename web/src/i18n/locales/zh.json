@@ -54,6 +54,18 @@
     "document_language": "文档语言",
     "section_missing": "此栏目不存在，或需要密钥。"
   },
+  "search": {
+    "title": "搜索",
+    "label": "搜索所有文档",
+    "placeholder": "编号、名称、词语...",
+    "hint": "不区分大小写和重音符号。文档必须包含所有词语。",
+    "none": "没有文档包含所有这些词语。",
+    "count": "找到 {{count}} 个文档",
+    "more": "仅显示前 {{count}} 个。请添加词语以缩小范围。",
+    "place": "页或工作表 {{places}}",
+    "error": "无法读取搜索索引。",
+    "loading": "正在准备搜索..."
+  },
   "viewer": {
     "loading": "加载查看器...",
     "error": "无法显示此文件。",

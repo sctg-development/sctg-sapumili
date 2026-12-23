@@ -5,6 +5,7 @@ import Layout from './components/layout/Layout'
 import { AuthProvider } from './context/AuthContext'
 import { LibraryProvider } from './context/LibraryContext'
 import Home from './pages/Home'
+import Search from './pages/Search'
 import Section from './pages/Section'
 
 /**
@@ -23,6 +24,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/section/:sectionId" element={<Section />} />
+              <Route path="/search" element={<Search />} />
               {/* An old bookmark is better served by the home page than by an error. */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
