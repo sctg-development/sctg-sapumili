@@ -31,6 +31,9 @@ ai:
     - name: OpenAI
       url: https://api.openai.com/v1
       models: []            # names to suggest, optional
+    - name: Anthropic
+      url: https://api.anthropic.com/v1
+      protocol: anthropic   # `openai` when absent
     - name: Ollama (this computer)
       url: http://localhost:11434/v1
   denied_groups: [customers]
@@ -38,8 +41,13 @@ ai:
 
 - The reader sees the services in this order, and enters one key for each. The addresses
   are visible to every visitor of the site: do not list a private server on a public one.
-- `url` is the part before `/chat/completions`, without a final slash. The service must follow
-  the protocol of OpenAI and accept requests from web pages, which some refuse.
+- `protocol` is `openai`, followed by most services and gateways, or `anthropic`.
+- `url` is the part before `/chat/completions` or `/messages`, without a final slash. The
+  service must send its answers piece by piece (*streaming*), and accept requests from web
+  pages, which some refuse.
+- A gateway often offers both protocols. Prefer `openai`: the other one uses headers that
+  the gateway must allow for web pages (`anthropic-version`,
+  `anthropic-dangerous-direct-browser-access`, `x-api-key`).
 - `http` is only accepted for a program on the computer of the reader. The document then
   never leaves it, which is the best choice for confidential files. This program must accept
   requests from your site: with Ollama, set `OLLAMA_ORIGINS` to its address. Some browsers

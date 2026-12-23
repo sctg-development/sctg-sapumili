@@ -57,7 +57,7 @@ describe('ai services', () => {
   // The build needs the addresses, and only them.
   it('publishes the services but not the groups', () => {
     const { portal } = service('http://localhost:11434/v1')
-    expect(portal.ai).toEqual([{ name: 'A', url: 'http://localhost:11434/v1', models: [] }])
+    expect(portal.ai).toEqual([{ name: 'A', protocol: 'openai', url: 'http://localhost:11434/v1', models: [] }])
     expect(JSON.stringify(portal)).not.toContain('big-customer')
     // Most sites have no assistant.
     expect(load('title: Site').portal.ai).toBeUndefined()
@@ -68,6 +68,10 @@ describe('ai services', () => {
     const list = (...urls: string[]) => load(`title: Site\nai: { endpoints: [${urls.map((url) => `{ name: A, url: "${url}" }`).join(', ')}] }`)
     const urls = ['https://gateway.example/v1', 'https://api.example/v1', 'http://localhost:11434/v1']
     expect(list(...urls).portal.ai?.map(({ url }) => url)).toEqual(urls)
+    // The protocol is chosen by service, and a typing error is refused.
+    const speaking = (protocol: string) => load(`title: Site\nai: { endpoints: [{ name: A, url: "${urls[0]}", protocol: ${protocol} }] }`)
+    expect(speaking('anthropic').portal.ai?.[0].protocol).toBe('anthropic')
+    expect(() => speaking('antropic')).toThrow('must be openai or anthropic')
     // Two entries would share the same key and the same models.
     expect(() => list(urls[0], urls[0])).toThrow('listed twice')
   })

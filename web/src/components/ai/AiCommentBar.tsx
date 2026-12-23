@@ -71,7 +71,7 @@ export default function AiCommentBar(props: AiCommentBarProps) {
     const controller = new AbortController()
     running.current = controller
     const endpoint = endpoints.find(({ url }) => url === current.url)!
-    const target = { ...current, apiKey: endpointSettings(settings, endpoint).apiKey }
+    const target = { ...current, protocol: endpoint.protocol, apiKey: endpointSettings(settings, endpoint).apiKey }
     // Given only at the end: a file commented by half could pass for a whole one.
     let result = ''
     try {

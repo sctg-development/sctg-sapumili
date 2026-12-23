@@ -44,11 +44,15 @@ access:
 # AI assistant, which adds comments to source code with the key of the reader. Without this
 # part, the site has no assistant and refuses to contact any other server.
 ai:
-  # The only services that the site may contact, all with the protocol of OpenAI.
+  # The only services that the site may contact.
   endpoints:
     - name: OpenAI
       url: https://api.openai.com/v1
       # `models: [...]` can suggest some names. Readers can also choose their own.
+    - name: Anthropic
+      url: https://api.anthropic.com/v1
+      # `openai` by default, as nearly all services and gateways follow it.
+      protocol: anthropic
     - name: OpenRouter
       url: https://openrouter.ai/api/v1
     # On the computer of the reader: the documents never leave it.

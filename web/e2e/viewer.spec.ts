@@ -372,3 +372,48 @@ test.describe('ai assistant', () => {
     expect(problems.splice(0).join()).toContain('connect-src refused')
   })
 })
+
+test.describe('ai assistant, with the protocol of Anthropic', () => {
+  test.use({ allowed: 'https://api.anthropic.com/v1/' })
+
+  // The two protocols share everything but the format of the exchanges.
+  // Refusals and changes of the code are thus only tested with the first one.
+  test('comments a file', async ({ page }) => {
+    await page.route('https://api.anthropic.com/v1/**', async (route) => {
+      // The text is in a list of blocks here, and the instructions are elsewhere.
+      const { messages } = route.request().postDataJSON() as { messages: { content: { text: string }[] }[] }
+      const code = messages[0].content[0].text.split('\n\n').slice(1).join('\n\n')
+      // Shortest valid answer: each block is announced, filled, then closed.
+      const events = [
+        { type: 'message_start', message: { id: 'a', model: 'm', role: 'assistant', content: [], usage: { input_tokens: 1, output_tokens: 1 } } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `// Added by the fake service.\n${code}` } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+        { type: 'message_stop' },
+      ]
+      // A real service also has to accept the three special headers, hence the star.
+      await route.fulfill({
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'text/event-stream' },
+        // Unlike OpenAI, each event also has a name.
+        body: events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''),
+      })
+    })
+    await openDocument(page, 'Source code', '.rs')
+    await expect(page.locator('.monaco-editor .view-line').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    // The settings open by themselves, as no key is known yet.
+    const form = page.getByRole('group', { name: 'Anthropic' })
+    await form.getByLabel('API key').fill('invented-api-key')
+    // Typed by hand: a reader may know the name of the model already.
+    await form.getByLabel('Models, one per line').fill('invented-model')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    // The other services of the site must not receive anything.
+    await expect(page.getByText('This document is private')).toContainText('api.anthropic.com')
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.locator('.view-lines')).toContainText('Added by the fake service')
+    // The comparison does not depend on the service.
+    await expect(page.getByText('The code itself was not changed')).toBeVisible()
+  })
+})

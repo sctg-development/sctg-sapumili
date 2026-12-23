@@ -9,7 +9,9 @@ export type Localized = string | Partial<Record<Language, string>>
 /** AI service that the site is allowed to contact. */
 export interface AiEndpoint {
   name: string
-  /** Address before `/chat/completions`, without a final slash. */
+  /** Language spoken by the service. Most of them follow the one of OpenAI. */
+  protocol: 'openai' | 'anthropic'
+  /** Address before `/chat/completions` or `/messages`, without a final slash. */
   url: string
   /** Models offered at first. Each reader can change them. */
   models: string[]

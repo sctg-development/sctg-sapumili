@@ -72,7 +72,9 @@ headers. The development server does not have it: check a new viewer or dependen
 
 ### AI assistant
 
-- `services/aiChat.ts` speaks the protocol of OpenAI. An answer that stops before its end is
+- `services/aiChat.ts` uses the protocol modules of the AI SDK, `@ai-sdk/openai-compatible`
+  and `@ai-sdk/anthropic`, but sends the requests itself. Do not add the main `ai` package:
+  it brings the gateway and the account tools of its publisher. An answer that stops before its end is
   an error, never a result.
 - `lib/aiComments.ts` cuts large files, then compares the code before and after with the
   grammars of the editor. Comments and empty lines are ignored.

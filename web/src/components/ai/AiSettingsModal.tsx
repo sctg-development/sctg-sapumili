@@ -33,7 +33,7 @@ function EndpointForm({ endpoint, value, onChange }: EndpointFormProps) {
     setError(null)
     try {
       // It also proves that the key works, before the first document is sent.
-      setAvailable(await listModels(endpoint.url, value.apiKey))
+      setAvailable(await listModels(endpoint, value.apiKey))
     } catch (failure) {
       // Any other failure means that the answer was not in the expected form.
       setError(t(`ai.errors.${failure instanceof AiError ? failure.failure : 'server'}`))

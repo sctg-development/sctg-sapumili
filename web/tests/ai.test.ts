@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanAnswer, findCodeChange, splitSource } from '../src/lib/aiComments'
 import { loadAiSettings, saveAiSettings, usableModels } from '../src/lib/aiSettings'
-import { chat, type AiError } from '../src/services/aiChat'
+import type { AiEndpoint } from '../src/lib/portal'
+import { chat, listModels, type AiError, type AiTarget } from '../src/services/aiChat'
 
 // Each test replaces `fetch` in its own way.
 afterEach(() => vi.unstubAllGlobals())
@@ -64,9 +65,21 @@ describe('findCodeChange', () => {
 
 describe('chat', () => {
   // `example` is reserved: nobody can own these addresses.
-  const target = { url: 'https://ai.example/v1', apiKey: 'k', model: 'm' }
-  const piece = (content: string, reason: string | null = null) =>
-    `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: reason }] })}\n\n`
+  const target = { protocol: 'openai', url: 'https://ai.example/v1', apiKey: 'k', model: 'm' } as const
+  const event = (data: object) => `data: ${JSON.stringify(data)}\n\n`
+  /** Piece of an answer of OpenAI. */
+  const piece = (content: string, reason: string | null = null) => event({ choices: [{ delta: { content }, finish_reason: reason }] })
+  /** Whole answer of Anthropic, where each event has a type. */
+  const anthropic = (content: string, reason: string) => [
+    // The module refuses an answer without these numbers.
+    { type: 'message_start', message: { id: 'a', model: 'm', role: 'assistant', content: [], usage: { input_tokens: 1, output_tokens: 1 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: content } },
+    { type: 'content_block_stop', index: 0 },
+    // The reason comes at the end, before a last event without content.
+    { type: 'message_delta', delta: { stop_reason: reason }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' },
+  ].map(event).join('')
 
   /** Answers with these bytes, cut every three of them, thus inside letters and lines. */
   function answer(text: string, status = 200, type = 'text/event-stream') {
@@ -82,8 +95,7 @@ describe('chat', () => {
     vi.stubGlobal('fetch', fetch)
     return fetch
   }
-  // The messages do not matter here.
-  const ask = () => chat(target, [], new AbortController().signal, () => undefined)
+  const ask = (to: AiTarget = target) => chat(to, { instructions: 'i', text: 't' }, new AbortController().signal, () => undefined)
   /** Cause of the failure, as shown to the reader. */
   const failure = () => ask().then(() => 'none', (error: AiError) => error.failure)
 
@@ -91,13 +103,38 @@ describe('chat', () => {
     const fetch = answer(`: wait\n\n${piece('é')}${piece('注', 'stop')}data: [DONE]\n\n`)
     expect(await ask()).toBe('é注')
     // Redirections would send the document to an unknown address.
-    expect(fetch).toHaveBeenCalledWith('https://ai.example/v1/chat/completions', expect.objectContaining({ redirect: 'error' }))
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://ai.example/v1/chat/completions')
+    expect(init).toMatchObject({ redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    // Some browsers would refuse to send this header to another site.
+    expect(new Headers(init.headers).has('user-agent')).toBe(false)
   })
 
-  // Some small local programs do so.
-  it('accepts a service that does not stream', async () => {
-    answer(JSON.stringify({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }), 200, 'application/json')
-    expect(await ask()).toBe('ok')
+  it('speaks the language of Anthropic too', async () => {
+    // Same address, to show that only the protocol changes the path.
+    const claude = { ...target, protocol: 'anthropic' } as const
+    const fetch = answer(anthropic('é注', 'end_turn'))
+    expect(await ask(claude)).toBe('é注')
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://ai.example/v1/messages')
+    // Without the second one, this service refuses web pages.
+    expect(Object.fromEntries(new Headers(init.headers))).toMatchObject({ 'x-api-key': 'k', 'anthropic-dangerous-direct-browser-access': 'true' })
+    // Same rules as for the other protocol: failure of the service, limit of the model.
+    answer(event({ type: 'error', error: { type: 'overloaded_error', message: 'busy' } }))
+    await expect(ask(claude)).rejects.toMatchObject({ failure: 'server', message: 'busy' })
+    answer(anthropic('a', 'max_tokens'))
+    await expect(ask(claude)).rejects.toMatchObject({ failure: 'cut' })
+  })
+
+  it('lists the models with the key at the right place', async () => {
+    // Not sorted, as many services give the newest first.
+    const list = JSON.stringify({ data: [{ id: 'b' }, { id: 'a' }] })
+    for (const [protocol, header] of [['openai', 'authorization'], ['anthropic', 'x-api-key']] as const) {
+      const fetch = answer(list, 200, 'application/json')
+      // A key at the wrong place would only give "key refused", hard to understand.
+      expect(await listModels({ ...target, name: 'A', models: [], protocol }, 'k')).toEqual(['a', 'b'])
+      expect(new Headers((fetch.mock.calls[0] as [string, RequestInit])[1].headers).get(header)).toContain('k')
+    }
   })
 
   // The missing end could be the most important part of a file.
@@ -124,7 +161,12 @@ describe('chat', () => {
 })
 
 describe('settings', () => {
-  const endpoints = [{ name: 'Web', url: 'https://ai.example/v1', models: ['a'] }, { name: 'Local', url: 'http://localhost:1/v1', models: ['b'] }]
+  // The protocol has no influence on the settings.
+  const protocol = 'openai'
+  const endpoints: AiEndpoint[] = [
+    { name: 'Web', protocol, url: 'https://ai.example/v1', models: ['a'] },
+    { name: 'Local', protocol, url: 'http://localhost:1/v1', models: ['b'] },
+  ]
 
   // One service of each kind, both with a suggested model.
   it('offers the models that can really be used', () => {
