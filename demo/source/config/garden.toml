@@ -1,0 +1,9 @@
+# Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
+# Invented settings, only used to demonstrate the viewer.
+
+[pump]
+speed = 1800 # turns per minute
+
+[tank]
+# Watering stops below this volume, to protect the pump.
+minimum_litres = 20.0

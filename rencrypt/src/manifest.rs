@@ -254,8 +254,8 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
 
 /// Builds the symbol index and writes one encrypted file per chunk.
 ///
-/// Unlike documents, chunks are always written again: their content depends on all
-/// the source files, while their name does not change.
+/// Chunks are always written, even when they exist: they are few and small, so checking
+/// would bring nothing.
 fn generate_and_encrypt_indexes(
     files: &[crate::file_tree::SourceFile],
     options: &EncryptOptions,
@@ -275,15 +275,16 @@ fn generate_and_encrypt_indexes(
 
     for (prefix, chunk) in chunks {
         let virtual_name = format!("index_{prefix}.json");
-        // The real chunk name would reveal the first letters of the symbols.
-        let digest = sha256_reader(virtual_name.as_bytes())
-            .with_context(|| format!("cannot hash virtual index name {virtual_name}"))?;
-        let encrypted_path = format!("encrypted/{digest}.age");
-        let destination = options.encrypted_dir.join(format!("{digest}.age"));
-        let plaintext_destination = plaintext_index_dir.join(&virtual_name);
         // Indented JSON costs little once encrypted and helps when debugging.
         let json = serde_json::to_vec_pretty(&chunk)
             .with_context(|| format!("cannot serialize {virtual_name}"))?;
+        // Named after its content, like documents: browsers keep encrypted files, and
+        // would go on using an old index if a new one had the same name.
+        let digest = sha256_reader(json.as_slice())
+            .with_context(|| format!("cannot hash code index {virtual_name}"))?;
+        let encrypted_path = format!("encrypted/{digest}.age");
+        let destination = options.encrypted_dir.join(format!("{digest}.age"));
+        let plaintext_destination = plaintext_index_dir.join(&virtual_name);
 
         if options.dry_run {
             if options.message_level.allows_info() {

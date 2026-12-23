@@ -21,7 +21,9 @@
     "logout": "退出",
     "error_required": "私钥为必填项。",
     "error_format": "密钥格式无效（必须以 AGE-SECRET-KEY-1 开头）。",
-    "memory_note": "密钥仅保存在内存中，退出登录或刷新页面后即被清除。"
+    "memory_note": "密钥仅保存在内存中，退出登录或刷新页面后即被清除。",
+    "demo_note": "公开演示：这些文件均为虚构，任何人都可以使用此测试密钥打开。",
+    "demo_open": "打开演示"
   },
   "files": {
     "loading": "加载文件中...",

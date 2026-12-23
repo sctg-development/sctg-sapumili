@@ -13,7 +13,7 @@ documents ──► rencrypt ──► files.json.age + encrypted/*.age ──�
 | Item | Rust | TypeScript |
 |---|---|---|
 | Manifest: tree of folders and files | `file_tree.rs`, `manifest.rs` | `types/index.ts`, `useFileTree.ts` |
-| Encrypted file, named after the SHA-256 of its content | `manifest.rs` | `useAgeFiles.ts` |
+| Encrypted file, named after the SHA-256 of its original content | `manifest.rs` | `useAgeFiles.ts` |
 | Symbol index, cut into chunks by the first two letters | `code_index.rs` | `lib/codeIndex.ts` |
 
 Both test suites use the same examples of symbol prefixes, to notice a divergence.
@@ -55,3 +55,9 @@ React wrapper would otherwise download it from a public server.
 | `npm run test:e2e` in `web/` | Each format in a real browser, no missing file, no request to another site |
 | `scripts/comment_ratio.py` | At least 30 % of comments in each file |
 | `scripts/check_licenses.py` | No GPL or AGPL dependency |
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs all these checks. On `main`, it then publishes the
+demonstration on GitHub Pages. The documents come from `demo/make_documents.py` and
+`demo/source`, which holds a short example for each supported language.

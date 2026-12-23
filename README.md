@@ -17,18 +17,24 @@ encrypted files; a reader needs the private key that you gave them.
 | [`docs/`](docs/README.md) | Manual |
 | [`scripts/`](scripts) | Checks of the project rules |
 
-## Try it
+## Try it online
+
+[**Open the demonstration**](https://sctg-development.github.io/sctg-sapumili/): plans, a
+circuit board, a spreadsheet, manuals and source code in several languages. Everything is
+invented, and encrypted for a [public test key](demo/test-key.txt) that the page gives you.
+
+## Try it on your computer
 
 You need Rust, Node.js 24 and Python 3.
 
 ```sh
-sh demo/build.sh          # invents documents, creates a key, encrypts everything
+sh demo/build.sh          # invents documents and encrypts them
 cd web
 npm ci --ignore-scripts
-npm run dev
+npm run dev:demo
 ```
 
-Open the address shown, then sign in with the key given by `demo/build.sh`.
+Open the address shown, then use the button of the demonstration.
 
 ## Status
 

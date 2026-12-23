@@ -9,6 +9,14 @@ import { useAuth } from '../../context/AuthContext'
 /** Prefix of AGE identities. Checking it catches a public key pasted by mistake. */
 const KEY_PREFIX = 'AGE-SECRET-KEY-1'
 
+/**
+ * Key of a public demonstration, or `undefined` on a real site.
+ *
+ * It is written in the published code, therefore readable by everyone. It must only be
+ * set by `npm run build:demo`, whose documents are invented.
+ */
+const DEMO_KEY = import.meta.env.VITE_DEMO_KEY as string | undefined
+
 const INPUT_CLASS =
   'w-full px-3 py-2 rounded border border-border bg-surface font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary'
 
@@ -47,6 +55,14 @@ export default function AuthModal() {
           </Modal.Header>
           <Modal.Body>
             <p className="text-sm mb-4">{t('auth.subtitle')}</p>
+            {DEMO_KEY && (
+              <div className="mb-4 space-y-2 border border-border rounded bg-paper-100 p-3 text-xs">
+                <p>{t('auth.demo_note')}</p>
+                {/* Shown in full, so that visitors can also try the normal sign-in. */}
+                <code className="block break-all select-all">{DEMO_KEY}</code>
+                <Button size="sm" variant="outline" onPress={() => login('demo', DEMO_KEY)}>{t('auth.demo_open')}</Button>
+              </div>
+            )}
             <form id="auth-form" onSubmit={handleSubmit} className="space-y-4">
               <label className="block space-y-1">
                 <span className="section-title">{t('auth.username_label')}</span>

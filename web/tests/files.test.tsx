@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '../src/context/AuthContext'
 import { useAgeFiles } from '../src/hooks/useAgeFiles'
 import { useFileTree } from '../src/hooks/useFileTree'
 import { useOpenFile } from '../src/hooks/useOpenFile'
+import { encryptedFileCache } from '../src/services/encryptedFileCache'
 import type { FileNode } from '../src/types'
 
 /** Files served by the fake site, by path. */
@@ -21,6 +22,7 @@ const fetchMock = vi.fn((url: string) => {
 
 /** Encrypts a text for the owner of a key. */
 async function encryptFor(identity: string, text: string): Promise<Uint8Array> {
+  // Same format as the files written by `rencrypt`.
   const encrypter = new Encrypter()
   // The public key is derived from the private one, as `rencrypt generate-keys` does.
   encrypter.addRecipient(await identityToRecipient(identity))
@@ -59,6 +61,18 @@ describe('useAgeFiles', () => {
     // The file exists and downloads well: only the key is wrong.
     const { result } = renderHook(() => useAgeFiles(stranger))
     await act(() => expect(result.current.read('encrypted/a.age')).rejects.toThrow())
+  })
+
+  it('downloads again when the stored copy is for older keys', async () => {
+    const [old, current] = [await generateX25519Identity(), await generateX25519Identity()]
+    // The site was published again with new keys, but the browser kept the previous file.
+    vi.spyOn(encryptedFileCache, 'get').mockResolvedValue(await encryptFor(old, 'text'))
+    site.set('/encrypted/a.age', await encryptFor(current, 'text'))
+    const { result } = renderHook(() => useAgeFiles(current))
+    await act(() => expect(result.current.read('encrypted/a.age')).resolves.toHaveLength(4))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // The other tests must use the real cache, which is absent here and gives `null`.
+    vi.restoreAllMocks()
   })
 
   it('tries again after a failure', async () => {

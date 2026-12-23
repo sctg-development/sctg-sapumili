@@ -25,6 +25,11 @@ In the browser:
   whether it is on the site.
 - **The site must be trusted.** Whoever can change the published files could add a script
   that steals the keys typed later. Protect the account of the host.
+- **The address must not be shared.** All the sites under the same host name, such as
+  `name.github.io`, can read each other's browser storage. Give a confidential site its
+  own domain name.
+- **The demonstration is not protected.** Its private key, `demo/test-key.txt`, is public
+  on purpose. Never encrypt a real document for it.
 - **The Gerber viewer contains statistics code** from its authors. It is disabled, and
   the tests check that nothing is sent, but the code is still present. A content security
   policy is planned to block it entirely.

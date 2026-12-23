@@ -21,7 +21,9 @@
     "logout": "Sign Out",
     "error_required": "Private key is required.",
     "error_format": "Invalid key format (must start with AGE-SECRET-KEY-1).",
-    "memory_note": "The key is kept in memory only. It is forgotten when you sign out or reload the page."
+    "memory_note": "The key is kept in memory only. It is forgotten when you sign out or reload the page.",
+    "demo_note": "Public demonstration: these documents are invented and anyone may open them with this test key.",
+    "demo_open": "Open the demonstration"
   },
   "files": {
     "loading": "Loading files...",

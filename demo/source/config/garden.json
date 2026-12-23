@@ -1,0 +1,7 @@
+{
+  "name": "Demonstration garden",
+  "zones": [
+    { "name": "tomatoes", "minutes": 12 },
+    { "name": "herbs", "minutes": 5 }
+  ]
+}

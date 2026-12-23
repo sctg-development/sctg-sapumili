@@ -4,9 +4,9 @@
 import { expect, test as base, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-/** Private key written by `demo/build.sh`. It only opens invented documents. */
+/** Public test key. It only opens invented documents. */
 // Read when the file is loaded: a missing key gives a clear error before any test.
-const key = readFileSync(new URL('../../demo/private/keys/private/user001.key', import.meta.url), 'utf8')
+const key = readFileSync(new URL('../../demo/test-key.txt', import.meta.url), 'utf8')
   .split('\n')
   .find((line) => line.startsWith('AGE-SECRET-KEY-'))!
 
@@ -36,9 +36,9 @@ const test = base.extend<{ problems: string[] }>({
 
 /** Signs in with the key of the demonstration. */
 async function signIn(page: Page) {
-  await page.goto('/')
-  await page.getByLabel(/key/i).fill(key)
-  await page.getByRole('button', { name: /sign in|log in|unlock|login/i }).click()
+  await page.goto('')
+  await page.getByLabel('Private Key').fill(key)
+  await page.getByRole('button', { name: 'Sign In' }).click()
   // The window must be gone before the next click, which it would intercept.
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
@@ -52,7 +52,7 @@ async function openDocument(page: Page, section: string, file: string) {
 }
 
 test('nothing is listed without a key', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('')
   await expect(page.getByRole('dialog')).toBeVisible()
   // Section names are confidential, and could reveal what a project is about.
   await expect(page.locator('body')).not.toContainText('Manuals')
@@ -105,4 +105,22 @@ test('spreadsheet', async ({ page }) => {
   // The last row proves that the whole sheet was read.
   await expect(page.getByRole('cell', { name: 'Screw M4' })).toBeVisible()
   await page.screenshot({ path: 'test-results/xlsx.png' })
+})
+
+test('the demonstration opens in one click', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('button', { name: 'Open the demonstration' }).click()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Source' })).toBeVisible()
+})
+
+test('every supported language has its colours', async ({ page }) => {
+  await openDocument(page, 'Source', 'pump.h')
+  // One file per grammar. A missing grammar shows plain text without any error.
+  for (const file of ['valve.c', 'tank.rs', 'moisture.ts', 'MoistureGauge.tsx', 'schedule.js',
+    'WaterButton.jsx', 'garden.yaml', 'garden.toml', 'garden.json', 'garden.html', 'garden.xml']) {
+    await page.getByRole('button', { name: file }).click()
+    await expect(page.locator('main').getByText(file, { exact: true })).toHaveCount(2)
+    // `mtk1` is the style of plain text: anything else comes from a grammar.
+    await expect(page.locator('.view-line span[class^="mtk"]:not(.mtk1)').first()).toBeVisible()
+  }
 })

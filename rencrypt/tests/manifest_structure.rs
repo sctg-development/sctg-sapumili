@@ -82,6 +82,28 @@ fn manifest_maps_encrypted_code_index_chunks() {
     assert_eq!(locations[0].line, 3);
 }
 
+/// Browsers keep encrypted files by name: a new index must therefore get a new name.
+#[test]
+fn index_chunks_are_named_after_their_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    generate_keys(root);
+
+    // Publishes one version of the source and returns the name of the chunk.
+    let publish = |source: &str| {
+        fs::write(root.join("src/lib.rs"), source).unwrap();
+        encrypt_keep_manifest(root, &["src"]);
+        read_manifest(root).code_indexes["index_ca.json"].clone()
+    };
+
+    let first = publish("fn calibrate() {}\n");
+    // Same sources, same name: the copy kept by the browser stays useful.
+    assert_eq!(first, publish("fn calibrate() {}\n"));
+    // The function moved by one line, so the old index would point to the wrong place.
+    assert_ne!(first, publish("\nfn calibrate() {}\n"));
+}
+
 /// Debug option: readable chunks are written next to the plaintext manifest.
 #[test]
 fn keep_plaintext_index_writes_plaintext_index_chunks() {

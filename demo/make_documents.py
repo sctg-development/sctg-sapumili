@@ -3,13 +3,14 @@
 # Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 """Create invented documents, one per format shown by the viewer.
 
-The files are generated rather than committed for two reasons: binary files cannot be
-reviewed, and nobody has to wonder whether a real document slipped in. Only the Python
-standard library is used, so the script runs anywhere.
+Binary files are generated rather than committed for two reasons: they cannot be reviewed,
+and nobody has to wonder whether a real document slipped in. Source files are plain text,
+so they are simply copied from demo/source. Only the Python standard library is used.
 
 Usage: make_documents.py <output folder>
 """
 
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -123,28 +124,6 @@ def write_xlsx(path: Path) -> None:
         archive.writestr("xl/s1.xml", f'<worksheet xmlns="{main}"><sheetData>{cells}</sheetData></worksheet>')
 
 
-# Two files that refer to each other, to try "go to definition".
-HEADER = """#pragma once
-
-/// Pump of the demonstration machine.
-class Pump {
-public:
-    void start(int speed);
-private:
-    int currentSpeed = 0;
-};
-"""
-SOURCE = """#include "pump.h"
-
-/// Highest speed accepted by the motor.
-const int MAX_SPEED = 3000;
-
-void Pump::start(int speed) {
-    currentSpeed = speed > MAX_SPEED ? MAX_SPEED : speed;
-}
-"""
-
-
 def main() -> int:
     """Write every document below the folder given on the command line."""
     # No default folder: the script overwrites files, so the choice must be explicit.
@@ -153,14 +132,15 @@ def main() -> int:
         return 2
     root = Path(sys.argv[1])
     # The top folders are the sections of the site; `en` and `fr` are its languages.
-    for folder in ("Manuals/en", "Manuals/fr", "Plans", "Source", "Boards"):
+    # `Source` is missing here on purpose: the copy below refuses an existing folder.
+    for folder in ("Manuals/en", "Manuals/fr", "Plans", "Boards"):
         (root / folder).mkdir(parents=True, exist_ok=True)
     (root / "Manuals/en/guide.pdf").write_bytes(pdf("Demonstration", "This document is invented."))
     (root / "Manuals/fr/guide.pdf").write_bytes(pdf("Demonstration", "Ce document est fictif."))
+    # Plans need no language folder: a drawing is the same for everyone.
     (root / "Plans/flange.dxf").write_bytes(dxf("DEMO FLANGE"))
-    # UTF-8 is given explicitly: the default encoding depends on the computer.
-    (root / "Source/pump.h").write_text(HEADER, encoding="utf-8")
-    (root / "Source/pump.cpp").write_text(SOURCE, encoding="utf-8")
+    # One folder per language, to try the colours and the navigation between files.
+    shutil.copytree(Path(__file__).parent / "source", root / "Source")
     # The double extension tells a board from an ordinary archive.
     write_gerber(root / "Boards/demo.gerber.zip")
     write_xlsx(root / "Boards/parts.xlsx")

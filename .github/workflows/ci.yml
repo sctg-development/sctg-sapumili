@@ -1,4 +1,5 @@
-# Checks run on each push and pull request. Nothing is published from here.
+# Checks run on each push and pull request. On `main`, the demonstration is then published
+# on GitHub Pages, with exactly the files that were tested.
 name: CI
 
 on:
@@ -25,7 +26,7 @@ jobs:
       run:
         working-directory: rencrypt
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rencrypt
@@ -39,14 +40,17 @@ jobs:
   web:
     name: Web viewer
     runs-on: ubuntu-latest
+    env:
+      # GitHub serves the site of a project in a folder named after the repository.
+      BASE_PATH: /${{ github.event.repository.name }}/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The Rust tool is also needed here, to encrypt the demonstration.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rencrypt
       # Same major version as the one given in the README.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -62,7 +66,7 @@ jobs:
       # The browser tests need documents, which are generated rather than committed.
       - run: sh demo/build.sh
       # The build comes after the demonstration, whose files it copies.
-      - run: npm run build
+      - run: npm run build:demo
         working-directory: web
       # Only Chromium: the viewers use no feature specific to one browser.
       - run: npx playwright install --with-deps chromium
@@ -71,19 +75,44 @@ jobs:
       - run: npm run test:e2e
         working-directory: web
       # The traces show what the browser displayed at the time of a failure.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-traces
           path: web/test-results
+
+      # Pages has no rule for unknown addresses, but shows this file. With the site in it, a
+      # bookmark on a section works.
+      - run: cp web/dist/index.html web/dist/404.html
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
 
   # Conventions that no compiler checks.
   rules:
     name: Project rules
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Both scripts only need Python, which the runner already has.
       - run: python3 scripts/comment_ratio.py
       # A GPL dependency would make the project impossible to distribute.
       - run: python3 scripts/check_licenses.py
+
+  deploy:
+    name: Publish the demonstration
+    # Every check must pass first, even those that do not concern the site.
+    needs: [rust, web, rules]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Only this job may publish, and it runs no code from the project.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

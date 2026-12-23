@@ -21,7 +21,9 @@
     "logout": "Déconnexion",
     "error_required": "La clé privée est requise.",
     "error_format": "Format de clé invalide (doit commencer par AGE-SECRET-KEY-1).",
-    "memory_note": "La clé reste en mémoire seulement. Elle est oubliée à la déconnexion ou au rechargement de la page."
+    "memory_note": "La clé reste en mémoire seulement. Elle est oubliée à la déconnexion ou au rechargement de la page.",
+    "demo_note": "Démonstration publique : ces documents sont fictifs et chacun peut les ouvrir avec cette clé de test.",
+    "demo_open": "Ouvrir la démonstration"
   },
   "files": {
     "loading": "Chargement des fichiers...",

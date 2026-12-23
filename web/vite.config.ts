@@ -11,6 +11,8 @@ import { cadAssets } from './cadAssets'
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 export default defineConfig({
+  // Sub-folder of the site on its host, with a slash at both ends.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [tailwindcss(), react(), cadAssets()],
   css: {
     // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,

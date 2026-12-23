@@ -62,13 +62,23 @@ export function useAgeFiles(privateKey: string | null): AgeFiles {
 
   const load = useCallback(async (path: string, key: string): Promise<Uint8Array> => {
     const stored = enabled ? await encryptedFileCache.get(path) : null
-    const encrypted = stored ?? await fetchBytes(path)
+    if (stored) {
+      try {
+        const plain = await ageDecrypt(stored, key)
+        setCounters(({ hits, misses }) => ({ hits: hits + 1, misses }))
+        return plain
+      } catch {
+        // The copy was encrypted for older keys: the site was published again since.
+        // Continue with a download, as if there were no copy.
+      }
+    }
+    const encrypted = await fetchBytes(path)
     // Decrypt before storing, so that an error page or a truncated download is never
     // kept in the persistent cache.
     const plain = await ageDecrypt(encrypted, key)
     if (enabled) {
-      setCounters(({ hits, misses }) => stored ? { hits: hits + 1, misses } : { hits, misses: misses + 1 })
-      if (!stored) await encryptedFileCache.set(path, encrypted)
+      setCounters(({ hits, misses }) => ({ hits, misses: misses + 1 }))
+      await encryptedFileCache.set(path, encrypted)
       void refresh()
     }
     return plain

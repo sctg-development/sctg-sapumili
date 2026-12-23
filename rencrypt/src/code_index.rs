@@ -5,8 +5,11 @@
 use crate::file_tree::SourceFile;
 use anyhow::{Context, anyhow};
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, path::Path};
 use std::{collections::HashSet, fs};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+};
 // Definitions are found with real grammars rather than regular expressions, which
 // fail on multi-line declarations, comments and strings.
 use tree_sitter::{Language, Node, Parser, Point};
@@ -34,7 +37,8 @@ pub struct SymbolLocation {
 #[derive(Default, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct CodeIndex {
     /// Key: symbol name. Value: definition locations, preserving overloads and homonyms.
-    pub symbols: HashMap<String, Vec<SymbolLocation>>,
+    /// Sorted, so that the same sources always give the same file.
+    pub symbols: BTreeMap<String, Vec<SymbolLocation>>,
 }
 
 /// One encrypted index chunk referenced by the manifest.

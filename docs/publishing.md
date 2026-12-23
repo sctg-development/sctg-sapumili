@@ -63,6 +63,12 @@ reader still could.
 cd web && npm ci --ignore-scripts && npm run build
 ```
 
+If the site is in a sub-folder of its host, give it with slashes at both ends:
+`BASE_PATH=/documents/ npm run build`.
+
+Never use `npm run build:demo` for a real site: it publishes a private key.
+
 Publish the `web/dist` folder on any static host. The host must answer unknown addresses
 with `index.html`; Cloudflare Pages does it by default and also reads the
-[`_headers`](../web/public/_headers) file.
+[`_headers`](../web/public/_headers) file. On GitHub Pages,
+copy `index.html` to `404.html`, as done in [`ci.yml`](../.github/workflows/ci.yml).

@@ -19,7 +19,9 @@
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:demo": "VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run dev",
+    "build:demo": "VITE_DEMO_KEY=$(grep ^AGE-SECRET-KEY ../demo/test-key.txt) npm run build"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

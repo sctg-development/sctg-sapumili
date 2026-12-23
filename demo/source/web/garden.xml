@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development. Invented data, only used to demonstrate the viewer. -->
+<garden name="Demonstration garden">
+  <!-- Durations are in minutes. -->
+  <zone name="tomatoes" minutes="12" />
+  <zone name="herbs" minutes="5" />
+</garden>
