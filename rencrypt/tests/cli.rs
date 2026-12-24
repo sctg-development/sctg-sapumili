@@ -83,7 +83,7 @@ fn a_group_cannot_read_another_one() {
         assert!(!json.contains(private), "{private} is visible");
     }
     // Trying every file, and not only those of the list: customers open their keyring, their
-    // list and their plan, nothing else.
+    // list, their plan and the index of its words, nothing else.
     let opened = project
         .published()
         .iter()
@@ -91,7 +91,7 @@ fn a_group_cannot_read_another_one() {
         .filter(|path| path.starts_with("encrypted/"))
         .filter(|path| project.open(path, "customers").is_some())
         .count();
-    assert_eq!(opened, 3);
+    assert_eq!(opened, 4);
 }
 
 /// Full round trip: the original names and folders must come back, and no more.
@@ -135,15 +135,17 @@ fn a_change_of_keys_encrypts_the_group_again() {
     project.publish().success();
 
     let after = project.published();
-    // Kept: the two public files, and the plan of the customers. Lists hold the date of
+    // Kept: the public files, the plan of the customers and the index of its words. Lists hold the date of
     // the publication, so they always change.
     let kept: Vec<_> = before
         .intersection(&after)
         .filter(|path| path.starts_with("encrypted/"))
         .collect();
-    // One file only: the plan. More would mean that old files of the staff remain.
-    assert_eq!(kept.len(), 1);
-    assert!(project.open(kept[0], "customers").is_some());
+    // The plan and its index. More would mean that old files of the staff remain.
+    assert_eq!(kept.len(), 2);
+    for path in kept {
+        assert!(project.open(path, "customers").is_some(), "{path}");
+    }
     // Same number of files: those of the former key are really gone.
     assert_eq!(before.len(), after.len());
     // And the new key really opens the new files.
@@ -261,7 +263,11 @@ fn publishing_tells_which_formats_are_left_out() {
     project
         .publish()
         .success()
-        .stderr(predicate::str::ends_with(
+        .stderr(predicate::str::contains(
             "not published: .docx (2), no extension (1)\n",
+        ))
+        // This PDF is not a real one: it is published, but the author must know the limit.
+        .stderr(predicate::str::contains(
+            "not searchable by its text: Manuals/guide.pdf",
         ));
 }

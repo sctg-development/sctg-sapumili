@@ -54,6 +54,18 @@
     "document_language": "Langue des documents",
     "section_missing": "Cette rubrique n'existe pas, ou demande une clé."
   },
+  "search": {
+    "title": "Rechercher",
+    "label": "Rechercher dans tous les documents",
+    "placeholder": "Référence, nom, mot...",
+    "hint": "Les majuscules et les accents ne comptent pas. Tous les mots doivent être dans le document.",
+    "none": "Aucun document ne contient tous ces mots.",
+    "count": "{{count}} document(s) trouvé(s)",
+    "more": "Seuls les {{count}} premiers sont affichés. Ajoutez un mot pour préciser.",
+    "place": "page ou feuille {{places}}",
+    "error": "Impossible de lire l'index de recherche.",
+    "loading": "Préparation de la recherche..."
+  },
   "viewer": {
     "loading": "Chargement du visualiseur...",
     "error": "Impossible d'afficher ce fichier.",

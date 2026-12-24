@@ -41,6 +41,8 @@ export interface Manifest {
   tree: FileNode[]
   /** Location of each chunk of the symbol index, by virtual name. */
   codeIndexes?: Record<string, string>
+  /** Location of the index of the words, see `lib/search.ts`. */
+  search?: string
   /** Files that give the keys of the groups to the readers. Only in the public list. */
   keyrings?: string[]
   /** Rank of the sections that this group can see. Only in the lists of the groups. */
@@ -65,6 +67,8 @@ export interface FileTree {
   tree: FileNode[]
   /** A chunk can exist in several lists, each with the symbols of its own files. */
   codeIndexes: Record<string, string[]>
+  /** Indexes of the words, one per list. */
+  search: string[]
   /** Key of each encrypted file, by path. It must never be stored nor sent. */
   keys: ReadonlyMap<string, string>
   /** Paths of the documents that must not be sent to an AI service. */

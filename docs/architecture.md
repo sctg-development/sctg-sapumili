@@ -18,6 +18,7 @@ documents + portal.yaml ──► rencrypt ──► files.json        public li
 | Titles of the sections, inside the lists | `portal.rs` | `lib/portal.ts` |
 | Published files: `open/` needs no key, `encrypted/` does | `manifest.rs` | `useAgeFiles.ts` |
 | Symbol index, cut into chunks by the first two letters | `code_index.rs` | `lib/codeIndex.ts` |
+| Index of the words, and how a text is cut into words | `search_index.rs` | `lib/search.ts` |
 
 Both test suites use the same examples of symbol prefixes, to notice a divergence.
 
@@ -69,6 +70,15 @@ program: linking to it would extend its GPL licence to the tool.
   a format, add its type in `rencrypt/src/file_tree.rs` and `types/index.ts`, then a
   viewer here.
 - Each viewer is downloaded when it is first needed.
+
+### Search
+
+`document_text.rs` extracts the texts at publication time, then `search_index.rs` lists the words
+of each document and page. There is one index per list of documents, encrypted like them. The
+search page downloads those of the reader and searches them in memory: the query is never sent.
+
+Both sides must cut texts in the same way, or some words could not be found. Their tests read the
+same examples, `rencrypt/testdata/search-words.json`.
 
 ### Presentation
 

@@ -60,6 +60,17 @@ not published: a warning counts them. Export office documents as PDF.
 Old sources in the Western encoding of Windows are converted when they are shown, so their
 accents are right. The download gives the original file.
 
+### What the search finds
+
+The words of PDF files, drawings, spreadsheets, KiCad files, pages and sources, and the names of
+all the documents.
+
+- **Scanned pages, and PDF files made of curves**, hold no text: only their name is found. Many
+  CAD programs create such files. Publish the DXF next to the PDF.
+- **Numbers in a spreadsheet** are left out, except whole numbers of five digits or more, which can
+  be references.
+- **A warning** names each document whose text cannot be read. It is still published.
+
 ### DWG plans
 
 The viewer reads DXF only. When a DWG has no DXF next to it, `encrypt` says so. Export it

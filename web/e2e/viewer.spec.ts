@@ -71,12 +71,13 @@ async function openDocument(page: Page, section: string, file: string) {
   await page.getByRole('button', { name: file }).click()
 }
 
-/** Titles of the sections in the menu, without the home page. */
+/** Titles of the sections in the menu. */
 async function sections(page: Page) {
-  const links = page.getByRole('navigation').getByRole('link')
+  // The home page and the search are links too, but not sections.
+  const links = page.getByRole('navigation').locator('a[href*="/section/"]')
   // Waits for the lists, which arrive after the page.
-  await expect(links.nth(1)).toBeVisible()
-  return (await links.allTextContents()).slice(1)
+  await expect(links.first()).toBeVisible()
+  return links.allTextContents()
 }
 
 test('without a key, only the public part exists', async ({ page }) => {
@@ -130,6 +131,23 @@ test('a key of another site is refused', async ({ page }) => {
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await sections(page)).toEqual(['Manuals', 'Electronics'])
+})
+
+test('search in the documents open to the reader', async ({ page }) => {
+  // Without a key first: the words of the private documents must not be found.
+  await page.goto('')
+  await page.getByRole('link', { name: 'Search' }).click()
+  const field = page.getByRole('searchbox')
+  await field.fill('staff only')
+  await expect(page.getByRole('status')).toHaveText('No document contains all these words.')
+  await signIn(page)
+  await page.getByRole('link', { name: 'Search' }).click()
+  await field.fill('staff only')
+  // These words are in the text of the document, not in its name.
+  await expect(page.getByRole('status')).toContainText('found')
+  await page.getByRole('main').getByRole('link').first().click()
+  // The document opens by itself, in its section.
+  await expect(page.locator('iframe[title="repair.pdf"]')).toBeVisible()
 })
 
 test('pdf, and change of language', async ({ page }) => {
