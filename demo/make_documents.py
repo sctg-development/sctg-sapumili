@@ -66,23 +66,16 @@ def dxf(label: str) -> bytes:
     return "".join(f"{code}\n{value}\n" for code, value in pairs).encode("ascii")
 
 
-def write_gerber(path: Path) -> None:
-    """Write a tiny board: a square outline and two pads joined by a track."""
-    # Millimetres with six decimals, the usual setting of current design tools.
-    header = "%FSLAX46Y46*%\n%MOMM*%\n"
-    copper = (
-        header + "%ADD10C,2.0*%\n%ADD11C,0.5*%\nD10*\nX5000000Y10000000D03*\n"
-        "X15000000Y10000000D03*\nD11*\nX5000000Y10000000D02*\nX15000000Y10000000D01*\nM02*\n"
-    )
-    # A closed shape: viewers cut the board along it.
-    outline = (
-        header + "%ADD10C,0.1*%\nD10*\nX0Y0D02*\nX20000000Y0D01*\nX20000000Y20000000D01*\n"
-        "X0Y20000000D01*\nX0Y0D01*\nM02*\n"
-    )
+def write_gerber(source: Path, path: Path) -> None:
+    """Pack the manufacturing files of a board into one archive, as they are sent to a factory.
+
+    `source` is the folder of the files, `path` the archive to create.
+    """
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        # The viewer recognizes the layers by these usual extensions.
-        archive.writestr("demo.gtl", copper)
-        archive.writestr("demo.gko", outline)
+        # Sorted, so that the archive does not depend on the computer. The names are kept: the
+        # viewer recognizes each layer by its extension.
+        for file in sorted(source.iterdir()):
+            archive.write(file, file.name)
 
 
 def write_xlsx(path: Path) -> None:
@@ -179,10 +172,11 @@ def main() -> int:
     (root / "Plans/flange.dxf").write_bytes(dxf("DEMO FLANGE"))
     # One folder per language, to try the colours and the navigation between files.
     shutil.copytree(here / "source", root / "Source")
-    # The double extension tells a board from an ordinary archive.
-    write_gerber(root / "Boards/demo.gerber.zip")
     # A real board, by others: its folder says where it comes from and under which licence.
-    shutil.copytree(here / "third-party/rp2040-minimal", root / "Boards/RP2040 (third party)")
+    board = root / "Boards/RP2040 (third party)"
+    shutil.copytree(here / "third-party/rp2040-minimal", board)
+    # The same board, ready for manufacturing. The double extension tells it from an ordinary archive.
+    write_gerber(here / "third-party/rp2040-minimal-gerbers", board / "RP2040-minimal.gerber.zip")
     write_schematics(root / "Boards/watering")
     write_xlsx(root / "Boards/parts.xlsx")
     return 0
