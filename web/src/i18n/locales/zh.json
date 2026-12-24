@@ -64,7 +64,25 @@
     "more": "仅显示前 {{count}} 个。请添加词语以缩小范围。",
     "place": "页或工作表 {{places}}",
     "error": "无法读取搜索索引。",
-    "loading": "正在准备搜索..."
+    "loading": "正在准备搜索...",
+    "model": {
+      "progress": "语义搜索",
+      "start": "启用（{{size}} MB）",
+      "pause": "暂停",
+      "resume": "继续",
+      "retry": "重试",
+      "remove": "从磁盘删除",
+      "results": "语义相近",
+      "hint": "这些是建议，可能使用其他语言，不一定包含您输入的词语。",
+      "error": "语义搜索无法在此设备上运行。",
+      "state": {
+        "waiting": "语义搜索还能找到同义词和其他语言的内容。只需下载一次。",
+        "downloading": "正在下载语义搜索：{{percent}}%",
+        "paused": "语义搜索已暂停，进度 {{percent}}%",
+        "failed": "语义搜索下载失败。",
+        "ready": "语义搜索已启用。您输入的内容不会离开此设备。"
+      }
+    }
   },
   "viewer": {
     "loading": "加载查看器...",

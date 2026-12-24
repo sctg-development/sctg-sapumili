@@ -64,7 +64,25 @@
     "more": "Seuls les {{count}} premiers sont affichés. Ajoutez un mot pour préciser.",
     "place": "page ou feuille {{places}}",
     "error": "Impossible de lire l'index de recherche.",
-    "loading": "Préparation de la recherche..."
+    "loading": "Préparation de la recherche...",
+    "model": {
+      "progress": "Recherche par le sens",
+      "start": "Activer ({{size}} Mo)",
+      "pause": "Suspendre",
+      "resume": "Reprendre",
+      "retry": "Réessayer",
+      "remove": "Supprimer du disque",
+      "results": "Proches par le sens",
+      "hint": "Suggestions, même dans une autre langue. Elles ne contiennent pas forcément vos mots.",
+      "error": "La recherche par le sens ne fonctionne pas sur cet appareil.",
+      "state": {
+        "waiting": "La recherche par le sens trouve aussi les synonymes et les autres langues. Elle demande un téléchargement, une seule fois.",
+        "downloading": "Téléchargement de la recherche par le sens : {{percent}} %",
+        "paused": "Recherche par le sens suspendue à {{percent}} %",
+        "failed": "Le téléchargement de la recherche par le sens a échoué.",
+        "ready": "Recherche par le sens activée. Vos mots ne quittent pas cet appareil."
+      }
+    }
   },
   "viewer": {
     "loading": "Chargement du visualiseur...",

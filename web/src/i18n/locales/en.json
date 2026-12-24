@@ -64,7 +64,25 @@
     "more": "Only the first {{count}} are shown. Add a word to be more precise.",
     "place": "page or sheet {{places}}",
     "error": "Unable to read the search index.",
-    "loading": "Preparing the search..."
+    "loading": "Preparing the search...",
+    "model": {
+      "progress": "Search by meaning",
+      "start": "Turn on ({{size}} MB)",
+      "pause": "Pause",
+      "resume": "Resume",
+      "retry": "Try again",
+      "remove": "Remove from disk",
+      "results": "Close in meaning",
+      "hint": "Suggestions, even in another language. They may not contain your words.",
+      "error": "The search by meaning does not work on this device.",
+      "state": {
+        "waiting": "The search by meaning also finds synonyms and other languages. It needs a download, only once.",
+        "downloading": "Downloading the search by meaning: {{percent}}%",
+        "paused": "Search by meaning paused at {{percent}}%",
+        "failed": "The download of the search by meaning failed.",
+        "ready": "The search by meaning is on. Your words do not leave this device."
+      }
+    }
   },
   "viewer": {
     "loading": "Loading viewer...",

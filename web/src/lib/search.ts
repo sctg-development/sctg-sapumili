@@ -111,15 +111,15 @@ function searchOne({ parts, words }: SearchIndex, wanted: string[]): SearchResul
 }
 
 /**
- * Reads a published index.
+ * Reads a published index: words, or vectors of the passages.
  *
  * @param bytes - Decrypted content, still compressed.
  * @throws Error when the content is damaged.
  */
-export async function parseSearchIndex(bytes: Uint8Array): Promise<SearchIndex> {
+export async function parseIndex<Index>(bytes: Uint8Array): Promise<Index> {
   // `Response` is the shortest way to get a stream, then a text. Nothing is downloaded here.
   // The copy only gives the exact type that it accepts.
   const { body } = new Response(new Uint8Array(bytes))
   // The compiler does not know that a response made from bytes always has a body.
-  return await new Response(body!.pipeThrough(new DecompressionStream('gzip'))).json() as SearchIndex
+  return await new Response(body!.pipeThrough(new DecompressionStream('gzip'))).json() as Index
 }

@@ -1,15 +1,17 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import SearchModelPanel from '../components/files/SearchModelPanel'
+import SearchResults from '../components/files/SearchResults'
 import { useLibrary } from '../context/LibraryContext'
+import { useMeaningSearch } from '../hooks/useMeaningSearch'
 import { useSearchIndex } from '../hooks/useSearchIndex'
 import { toLanguage } from '../i18n'
 import { hashFromPath } from '../lib/codeIndex'
 import { filesByPath } from '../lib/links'
 import { nodeTitle } from '../lib/portal'
-import { searchDocuments } from '../lib/search'
+import { searchDocuments, type SearchResult } from '../lib/search'
 
 /** Longer lists are not read, and would slow down the typing. */
 const MAX_RESULTS = 50
@@ -38,10 +40,19 @@ export default function Search() {
 
   // The site can be published again while a page is open. A file that is in the index but no
   // longer in the tree could not be opened, so it is left out.
-  const results = useMemo(() => searchDocuments(indexes ?? [], deferred).flatMap((result) => {
-    const document = documents.get(result.file)
-    return document ? [{ ...document, places: result.places }] : []
-  }), [indexes, deferred, documents])
+  const open = useCallback((found: SearchResult[]) => found.flatMap(({ file, places }) => {
+    const document = documents.get(file)
+    return document ? [{ ...document, places }] : []
+  }), [documents])
+  const results = useMemo(() => open(searchDocuments(indexes ?? [], deferred)), [open, indexes, deferred])
+
+  // The model compares whole sentences, and works while the exact words are already shown.
+  const meaning = useMeaningSearch(deferred.trim())
+  const suggestions = useMemo(() => {
+    // What the words already found would only make the list longer.
+    const known = new Set(results.map(({ node }) => node.path))
+    return open(meaning.results).filter(({ node }) => !known.has(node.path))
+  }, [open, meaning.results, results])
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-10 flex flex-col gap-4">
@@ -68,25 +79,21 @@ export default function Search() {
         {indexes && deferred.trim() && (results.length > 0 ? t('search.count', { count: results.length }) : t('search.none'))}
       </p>
       {/* The order is the one of the search: the best result first. */}
-      <ul className="flex flex-col divide-y divide-border">
-        {results.slice(0, MAX_RESULTS).map(({ path, node, section, title, places }) => (
-          <li key={node.path}>
-            {/* A real link, so that it can be opened in a new tab. The name of the file is
-                opaque: the address says nothing about a private document. */}
-            <Link to={`/section/${encodeURIComponent(section)}?file=${encodeURIComponent(node.path ?? '')}`} className="block px-2 py-3 hover:bg-paper-200">
-              {/* Superseded documents are grey, as in the tree. */}
-              <span className={`font-mono text-sm ${node.isOld ? 'text-ink-600' : ''}`}>{node.name}</span>
-              <span className="block text-xs text-ink-600">
-                {/* The folders tell apart the versions and languages of the same document. */}
-                {[title, ...path.split('/').slice(0, -1)].join(' / ')}
-                {places.length > 0 && ` — ${t('search.place', { places: places.slice(0, 5).join(', ') + (places.length > 5 ? '…' : '') })}`}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <SearchResults results={results.slice(0, MAX_RESULTS)} />
       {/* Otherwise the reader would believe that the list is complete. */}
       {results.length > MAX_RESULTS && <p className="text-xs text-ink-600">{t('search.more', { count: MAX_RESULTS })}</p>}
+      {/* Apart from the exact results: a suggestion can be wrong. */}
+      {suggestions.length > 0 && (
+        <section aria-labelledby="suggestions" className="flex flex-col gap-2">
+          <h2 id="suggestions" className="font-mono text-sm">{t('search.model.results')}</h2>
+          <p className="text-xs text-ink-600">{t('search.model.hint')}</p>
+          <SearchResults results={suggestions} />
+        </section>
+      )}
+      {/* The search of words still works, so this is not shown as an error. */}
+      {meaning.failed && <p className="text-xs text-ink-600">{t('search.model.error')}</p>}
+      {/* Last, as it is useful once, and the results every day. */}
+      <SearchModelPanel />
     </div>
   )
 }

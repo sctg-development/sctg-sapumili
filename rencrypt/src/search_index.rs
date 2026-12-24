@@ -5,7 +5,11 @@
 //! It answers "which documents contain this reference?" without downloading any of them.
 //! It says a lot about their content, so each audience has its own, encrypted like the rest.
 
-use crate::{document_text::extract_text, file_tree::SourceFile};
+use crate::{
+    document_text::extract_text,
+    file_tree::SourceFile,
+    passages::{DocumentText, has_sentences},
+};
 use anyhow::Context;
 use flate2::{Compression, GzBuilder};
 use serde::{Deserialize, Serialize};
@@ -44,6 +48,8 @@ pub struct SearchIndex {
 pub struct IndexedDocuments {
     /// Index to publish.
     pub index: SearchIndex,
+    /// Texts for the search by meaning. Kept here, because reading a PDF twice is slow.
+    pub texts: Vec<DocumentText>,
     /// Documents whose text could not be read, with the reason. They are still published, and
     /// found by their name.
     pub warnings: Vec<String>,
@@ -67,8 +73,16 @@ pub fn build_search_index(files: &[SourceFile]) -> anyhow::Result<IndexedDocumen
         // The name belongs to the whole document, so it has its own entry, without a place.
         let name = file.relative_path.to_string_lossy();
         result.index.add(&file.digest, None, &name);
-        for part in texts {
-            result.index.add(&file.digest, part.place, &part.text);
+        for part in &texts {
+            result
+                .index
+                .add(&file.digest, part.place.clone(), &part.text);
+        }
+        if has_sentences(file.kind) {
+            result.texts.push(DocumentText {
+                file: file.digest.clone(),
+                parts: texts,
+            });
         }
     }
     Ok(result)
@@ -93,25 +107,25 @@ impl SearchIndex {
             }
         }
     }
+}
 
-    /// Gives the content of the published file: JSON, compressed.
-    ///
-    /// Web servers compress what they send, but cannot do it once a file is encrypted.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the index cannot be written as JSON.
-    pub fn to_bytes(&self) -> anyhow::Result<Vec<u8>> {
-        // Without a date in the header, the same index always gives the same file.
-        let mut encoder = GzBuilder::new()
-            .mtime(0)
-            .write(Vec::new(), Compression::best());
-        let json = serde_json::to_vec(self).context("cannot serialize the search index")?;
-        encoder
-            .write_all(&json)
-            .and_then(|()| encoder.finish())
-            .context("cannot compress the search index")
-    }
+/// Gives the content of a published index: JSON, compressed.
+///
+/// Web servers compress what they send, but cannot do it once a file is encrypted.
+///
+/// # Errors
+///
+/// Returns an error when the index cannot be written as JSON.
+pub fn compress_json(index: &impl Serialize) -> anyhow::Result<Vec<u8>> {
+    // Without a date in the header, the same index always gives the same file.
+    let mut encoder = GzBuilder::new()
+        .mtime(0)
+        .write(Vec::new(), Compression::best());
+    let json = serde_json::to_vec(index).context("cannot serialize a search index")?;
+    encoder
+        .write_all(&json)
+        .and_then(|()| encoder.finish())
+        .context("cannot compress a search index")
 }
 
 /// Cuts a text into searchable words. The viewer has the same function, `searchWords`: change
@@ -186,7 +200,7 @@ fn split_chinese(text: &str) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SearchIndex, words};
+    use super::{SearchIndex, compress_json, words};
     use std::collections::BTreeMap;
 
     /// The viewer reads the same examples. A difference would make some words impossible to
@@ -220,6 +234,9 @@ mod tests {
     fn gives_the_same_file_for_the_same_index() {
         let mut index = SearchIndex::default();
         index.add("a", None, "calibration");
-        assert_eq!(index.to_bytes().unwrap(), index.to_bytes().unwrap());
+        assert_eq!(
+            compress_json(&index).unwrap(),
+            compress_json(&index).unwrap()
+        );
     }
 }

@@ -21,8 +21,9 @@ use crate::{
     keys,
     naming::{GroupNames, NameSecret},
     output::MessageLevel,
+    passages::PassageIndexer,
     portal::{Section, apply_sections, check_denied_groups, check_sections, load_portal},
-    search_index::build_search_index,
+    search_index::{build_search_index, compress_json},
 };
 use age::{pq, secrecy::ExposeSecret};
 use anyhow::{Context, bail};
@@ -61,6 +62,9 @@ pub struct Manifest {
     /// Location of the index of the words, see [`crate::search_index`].
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub search: Option<String>,
+    /// Location of the vectors of the passages, see [`crate::passages`].
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub vectors: Option<String>,
     /// Keyrings, see [`crate::groups`]. Only in the public list. Their names say nothing
     /// about the readers: a browser finds its own by trying to open each of them.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
@@ -90,6 +94,7 @@ impl Manifest {
             tree,
             code_indexes: BTreeMap::new(),
             search: None,
+            vectors: None,
             keyrings: Vec::new(),
             section_order: BTreeMap::new(),
             ai_denied: false,
@@ -116,6 +121,10 @@ pub struct EncryptOptions {
     pub output: PathBuf,
     /// Skips the symbol index used by "go to definition", and the index of the words.
     pub skip_indexing: bool,
+    /// Folder of the model of the search by meaning. Without it, only words are searched.
+    pub search_model: Option<PathBuf>,
+    /// File keeping the vectors from one publication to the next.
+    pub vector_memory: PathBuf,
     /// Checks everything and prints the work, without writing any file.
     pub dry_run: bool,
     /// Controls successful command output.
@@ -207,8 +216,15 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     )?;
 
     let mut writer = Writer::new(options);
+    // A dry run must stay fast, and the vectors change none of the checks.
+    let mut passages = match &options.search_model {
+        Some(model) if !options.skip_indexing && !options.dry_run => {
+            Some(PassageIndexer::open(model, options.vector_memory.clone())?)
+        }
+        _ => None,
+    };
     // Names of the public files are plain digests: there is nothing to hide.
-    let mut library = publish(&mut writer, public, &portal.sections, None)?;
+    let mut library = publish(&mut writer, public, &portal.sections, None, &mut passages)?;
     let mut group_files = BTreeMap::new();
     if !groups.is_empty() {
         let secret = NameSecret::load_or_create(&options.name_secret, options.dry_run)?;
@@ -220,7 +236,13 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
             let folder = &options.group_keys_dir;
             let key = groups::load_or_renew(folder, &group, &readers[&group], options.dry_run)?;
             let lock = Lock::for_group(&secret, &group, &key);
-            let mut list = publish(&mut writer, files, &portal.sections, Some(&lock))?;
+            let mut list = publish(
+                &mut writer,
+                files,
+                &portal.sections,
+                Some(&lock),
+                &mut passages,
+            )?;
             list.section_order = section_order(&library, &list, &portal.sections, &ranks);
             list.ai_denied = portal.ai.denied_groups.contains(&group);
             let json = serde_json::to_vec(&list).context("cannot serialize a group list")?;
@@ -251,6 +273,11 @@ pub fn run_encrypt(options: &EncryptOptions) -> anyhow::Result<EncryptSummary> {
     // Same reason: they come in the order of the rights.
     library.keyrings.sort();
 
+    // Only after all the groups, or the vectors of the last ones would be forgotten. Before the
+    // public list, as a failure here must not leave a site that looks complete.
+    if let Some(passages) = passages {
+        passages.save()?;
+    }
     let json = serde_json::to_vec(&library).context("cannot serialize the public list")?;
     let public_files = count_files(&library.tree);
     let (written_files, removed_files) = writer.finish(&json)?;
@@ -299,6 +326,7 @@ fn publish(
     mut files: Vec<SourceFile>,
     sections: &[Section],
     lock: Option<&Lock>,
+    passages: &mut Option<PassageIndexer>,
 ) -> anyhow::Result<Manifest> {
     let folder = if lock.is_some() { ENCRYPTED } else { OPEN };
     for file in &mut files {
@@ -331,7 +359,15 @@ fn publish(
                 eprintln!("warning: not searchable by its text: {warning}");
             }
         }
-        list.search = Some(writer.write_content(&documents.index.to_bytes()?, lock)?);
+        list.search = Some(writer.write_content(&compress_json(&documents.index)?, lock)?);
+        if let Some(passages) = passages {
+            let index = passages.index(&documents.texts)?;
+            // Written next to the words, with the same rights: a vector is as private as its text.
+            // Without any sentence, the viewer has no reason to download the model.
+            if !index.passages.is_empty() {
+                list.vectors = Some(writer.write_content(&compress_json(&index)?, lock)?);
+            }
+        }
     }
     Ok(list)
 }

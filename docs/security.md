@@ -13,7 +13,7 @@ years. Keys of the previous format are refused.
 | Without a key, or with the key of another group | |
 |---|---|
 | Public documents, and the public texts of `portal.yaml` | visible |
-| Contents, names, folders, titles, symbols and search index of private documents | hidden |
+| Contents, names, folders, titles, symbols, search indexes and vectors of private documents | hidden |
 | Names of the groups | hidden |
 | Number of readers, number of different sets of rights, sizes, dates | **visible** |
 
@@ -33,6 +33,7 @@ In the browser:
 - only encrypted files are kept on the disk, and the reader can disable or erase them;
 - pages cannot contain HTML, and SVG pictures are shown in a way that never runs their
   scripts;
+- the search runs in the browser, for words and for meaning: the query is never sent;
 - fonts, workers and the editor come from the site itself;
 - a content security policy, in `web/csp.ts`, refuses scripts written in a page or coming
   from another server, and any message to another server, except the AI services listed in

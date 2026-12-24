@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { parseSearchIndex, searchDocuments, searchWords, type SearchIndex } from '../src/lib/search'
+import { parseIndex, searchDocuments, searchWords, type SearchIndex } from '../src/lib/search'
 
 // The same file is read by the tests of the Rust tool, which writes the index.
 const examples = JSON.parse(readFileSync('../rencrypt/testdata/search-words.json', 'utf8')) as Record<string, string[]>
@@ -53,10 +53,10 @@ describe('searchDocuments', () => {
   })
 })
 
-describe('parseSearchIndex', () => {
+describe('parseIndex', () => {
   it('reads a compressed index and refuses a damaged one', async () => {
-    expect(await parseSearchIndex(gzipSync(JSON.stringify(index)))).toEqual(index)
+    expect(await parseIndex(gzipSync(JSON.stringify(index)))).toEqual(index)
     // An error, and not an empty index: the page must say that the search does not work.
-    await expect(parseSearchIndex(new Uint8Array([1, 2, 3]))).rejects.toThrow()
+    await expect(parseIndex(new Uint8Array([1, 2, 3]))).rejects.toThrow()
   })
 })

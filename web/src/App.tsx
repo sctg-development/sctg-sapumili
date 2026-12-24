@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import { AuthProvider } from './context/AuthContext'
 import { LibraryProvider } from './context/LibraryContext'
+import { SearchModelProvider } from './context/SearchModelContext'
 import Home from './pages/Home'
 import Search from './pages/Search'
 import Section from './pages/Section'
@@ -20,15 +21,18 @@ export default function App() {
       <AuthProvider>
         {/* Inside AuthProvider, because reading documents needs the key. */}
         <LibraryProvider>
-          <Layout>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/section/:sectionId" element={<Section />} />
-              <Route path="/search" element={<Search />} />
-              {/* An old bookmark is better served by the home page than by an error. */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Layout>
+          {/* Above the pages, so that the download goes on when the reader changes page. */}
+          <SearchModelProvider>
+            <Layout>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/section/:sectionId" element={<Section />} />
+                <Route path="/search" element={<Search />} />
+                {/* An old bookmark is better served by the home page than by an error. */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Layout>
+          </SearchModelProvider>
         </LibraryProvider>
       </AuthProvider>
     </BrowserRouter>

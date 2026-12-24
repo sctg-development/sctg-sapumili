@@ -165,6 +165,9 @@ def main() -> int:
         folder = root / "Manuals" / language
         shutil.copy(here / f"pages/start.{language}.md", folder / "start.md")
         shutil.copy(here / "portal/garden.svg", folder)
+    # Each in one language only: the search by meaning finds them from the others.
+    for name, language in (("winter", "en"), ("insects", "en"), ("compost", "fr")):
+        shutil.copy(here / f"pages/{name}.{language}.md", root / "Manuals" / language / f"{name}.md")
     # In a public section, but only for the staff: see the access rules of the portal.
     (root / "Manuals/en/internal/repair.pdf").write_bytes(pdf("Repair", "For the staff only."))
     (root / "Manuals/fr/internal/repair.pdf").write_bytes(pdf("Reparation", "Pour les employes."))

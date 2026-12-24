@@ -10,3 +10,9 @@ declare module 'virtual:portal' {
 
 /** Colours chosen in `portal.yaml`. */
 declare module 'virtual:portal.css' {}
+
+/** Files of the language model, listed by `searchModel.ts` during the build. */
+declare module 'virtual:search-model' {
+  const model: import('./lib/searchModel').SearchModel
+  export default model
+}

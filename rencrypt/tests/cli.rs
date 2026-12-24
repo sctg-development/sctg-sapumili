@@ -223,6 +223,7 @@ fn mistakes_publish_nothing() {
             "{ Manuals: public, Plans: partners, Source: staff }",
             "group \"partners\" has no reader",
         ),
+        // The dangerous mistake: nothing looks wrong.
         // The restriction is misspelled, so the page would be public.
         (
             "{ Manuals: public, Manuals/Internl: staff, Plans: staff, Source: staff }",
@@ -270,4 +271,36 @@ fn publishing_tells_which_formats_are_left_out() {
         .stderr(predicate::str::contains(
             "not searchable by its text: Manuals/guide.pdf",
         ));
+}
+
+/// A vector tells the subject of a document, so it follows the same rule as the text.
+#[test]
+fn vectors_are_only_given_to_the_readers_of_the_documents() {
+    let project = Project::new(
+        &[
+            ("Manuals/guide.md", "Clean the glass with a soft cloth."),
+            ("Plans/secret.md", "The new pump is twice as fast."),
+            // A program has no vector: exact words are better there.
+            ("Source/pump.rs", "pub fn hidden_function() {}"),
+        ],
+        "{ Manuals: public, Plans: customers, Source: staff }",
+        &["staff", "customers"],
+    );
+    // The real model of the project, as nothing smaller exists.
+    let model = concat!("--search-model=", env!("CARGO_MANIFEST_DIR"), "/../model");
+    project.publish_with(&[model]).success();
+
+    let public = project.public_list().vectors.expect("vectors of the page");
+    assert!(public.starts_with("open/"));
+    // The plan is found by its readers only. No other key opens this file.
+    let private = project.group_lists("customers")[0].vectors.clone().unwrap();
+    assert!(project.open(&private, "customers").is_some());
+    assert!(project.open(&private, "staff").is_none());
+    assert_eq!(project.group_lists("staff")[0].vectors, None);
+    // The memory holds the vectors of all the groups: it must stay with the keys.
+    assert!(project.root().join("keys/vectors.json").exists());
+
+    // The model is optional, and a site published without it must not promise this search.
+    project.publish().success();
+    assert_eq!(project.public_list().vectors, None);
 }
