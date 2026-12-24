@@ -19,6 +19,8 @@ documents + portal.yaml ──► rencrypt ──► files.json        public li
 | Published files: `open/` needs no key, `encrypted/` does | `manifest.rs` | `useAgeFiles.ts` |
 | Symbol index, cut into chunks by the first two letters | `code_index.rs` | `lib/codeIndex.ts` |
 | Index of the words, and how a text is cut into words | `search_index.rs` | `lib/search.ts` |
+| Vectors of the passages | `passages.rs` | `lib/meaning.ts` |
+| Identity of the language model, and how a text is cut into its pieces | `search_model.rs` | `searchModel.ts`, `lib/tokenizer.ts` |
 
 Both test suites use the same examples of symbol prefixes, to notice a divergence.
 
@@ -79,6 +81,34 @@ search page downloads those of the reader and searches them in memory: the query
 
 Both sides must cut texts in the same way, or some words could not be found. Their tests read the
 same examples, `rencrypt/testdata/search-words.json`.
+
+### Search by meaning
+
+```text
+documents ──► rencrypt ──► one vector per passage ──► encrypted with the lists
+                 ▲
+              model/       same files on both sides
+                 ▼
+query ──► worker of the browser ──► one vector ──► compared with those of the passages
+```
+
+The [language model](../model/README.md) gives close vectors to texts with the same meaning.
+`passages.rs` cuts the documents into passages of about 90 words and computes their vectors. It
+keeps them in `keys/vectors.json`, so that the next publication only computes the new ones. Programs
+have no vector: exact words are better there.
+
+In the browser:
+
+- `context/SearchModelContext.tsx` decides when to download the model, and `lib/searchModel.ts`
+  does it. The fragments are checked, then kept in the Cache API. After an interruption, only the
+  current one starts again.
+- The download starts by itself when the list of the reader has vectors, the browser does not ask to
+  spare data, and the first fragment arrives at 1 MB/s or more. Otherwise the reader starts it.
+- `workers/embedding.worker.ts` runs the model with ONNX Runtime, only while the search page is open.
+  A worker does not follow the policy of the page, which can therefore go on refusing WebAssembly.
+- The build cuts the program of ONNX Runtime like the model. Nothing comes from another server.
+
+Results by meaning are shown apart: they can be wrong, unlike exact words.
 
 ### Presentation
 

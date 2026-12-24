@@ -21,6 +21,10 @@
   # A name always gives the same file: a changed document gets another name.
   Cache-Control: public, max-age=31536000, immutable
 
+/model/*
+  # Same rule for the model of the search, which the page also keeps by itself.
+  Cache-Control: public, max-age=31536000, immutable
+
 /open/*
   # Shorter, so that a document withdrawn from the public part does not stay for long.
   Cache-Control: public, max-age=86400

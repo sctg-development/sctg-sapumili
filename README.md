@@ -14,6 +14,7 @@ the reserved documents are unreadable, for visitors and for the host.
 |---|---|
 | [`rencrypt/`](rencrypt) | Rust tool that sorts, encrypts and lists the documents |
 | [`web/`](web) | Viewer (React, TypeScript) |
+| [`model/`](model/README.md) | Language model of the search by meaning |
 | [`portal/`](portal) | Default texts of the site, replaced by those of [your project](docs/presentation.md) |
 | [`demo/`](demo) | Generator of invented documents, for trials and tests |
 | [`docs/`](docs/README.md) | Manual |

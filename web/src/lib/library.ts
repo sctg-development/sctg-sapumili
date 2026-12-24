@@ -42,8 +42,8 @@ function mergeNodes(trees: FileNode[][]): FileNode[] {
 export function mergeManifests(library: Manifest, groups: GroupList[]): FileTree {
   const lists = [library, ...groups]
   // Kept by file for the same reason as below: a file is only encrypted for its group.
-  const keys = new Map(groups.flatMap(({ key, tree, codeIndexes, search }) =>
-    [...flattenNodes(tree).flatMap((node) => node.path ?? []), ...Object.values(codeIndexes ?? {}), search ?? []].flat()
+  const keys = new Map(groups.flatMap(({ key, tree, codeIndexes, search, vectors }) =>
+    [...flattenNodes(tree).flatMap((node) => node.path ?? []), ...Object.values(codeIndexes ?? {}), search ?? [], vectors ?? []].flat()
       .map((path) => [path, key] as const)))
   // All the groups use the same ranks. Folders absent from `portal.yaml` come last.
   const order = new Map(lists.flatMap((list) => Object.entries(list.sectionOrder ?? {})))
@@ -54,16 +54,18 @@ export function mergeManifests(library: Manifest, groups: GroupList[]): FileTree
   }
   // Sites published without any index simply have nothing here.
   const search = lists.flatMap((list) => list.search ?? [])
+  const vectors = lists.flatMap((list) => list.vectors ?? [])
   // Kept by document: once merged, nothing tells from which list a file comes.
   const aiDenied = new Set(lists.filter((list) => list.aiDenied)
     .flatMap((list) => flattenNodes(list.tree).flatMap((node) => node.path ?? [])))
   // A list alone is already in the chosen order, and has no ranks.
-  if (lists.length === 1) return { tree: library.tree, codeIndexes, search, keys, aiDenied }
+  if (lists.length === 1) return { tree: library.tree, codeIndexes, search, vectors, keys, aiDenied }
   return {
     // `sort` is stable, so nodes of equal rank keep the alphabetical order.
     tree: mergeNodes(lists.map((list) => list.tree)).sort((left, right) => rank(left) - rank(right)),
     codeIndexes,
     search,
+    vectors,
     keys,
     aiDenied,
   }

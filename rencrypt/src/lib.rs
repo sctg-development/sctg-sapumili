@@ -19,7 +19,9 @@ pub mod keys;
 pub mod manifest;
 pub mod naming;
 pub mod output;
+pub mod passages;
 pub mod portal;
 pub mod search_index;
+pub mod search_model;
 
 pub use cli::{Cli, Command};

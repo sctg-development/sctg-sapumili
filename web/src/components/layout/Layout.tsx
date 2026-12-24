@@ -7,6 +7,7 @@ import { toLanguage } from '../../i18n'
 import { localize } from '../../lib/portal'
 import AuthModal from '../auth/AuthModal'
 import AppNavbar from './AppNavbar'
+import ModelProgress from './ModelProgress'
 
 /**
  * Frame common to every page: navigation, content, footer and sign-in window.
@@ -31,6 +32,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {/* The logo of the viewer, whatever the project shown. Most readers cannot
             pronounce this word: the alternative text gives it in Latin letters. */}
         <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Sapumili" className="h-3" />
+        <ModelProgress />
         <span className="coord-marker flex gap-4">
           {/* The web address comes first: an e-mail address shown here attracts spam. */}
           {contact && (contact.url ? <a href={contact.url}>{contact.name}</a> : <span>{contact.name}</span>)}

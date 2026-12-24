@@ -63,8 +63,13 @@ impl Project {
 
     /// Publishes the documents.
     pub fn publish(&self) -> Assert {
+        self.publish_with(&[])
+    }
+
+    /// Publishes the documents with more options.
+    pub fn publish_with(&self, options: &[&str]) -> Assert {
         // The root is the folder of the documents, so the other paths go up one level.
-        self.run(&[
+        let usual = [
             // The summary is needed by some tests.
             "-v",
             "encrypt",
@@ -73,7 +78,8 @@ impl Project {
             "--keys=../keys",
             "--portal=../portal.yaml",
             "--output=../public",
-        ])
+        ];
+        self.run(&[&usual, options].concat())
     }
 
     /// Restores in `plain/` what the key of a group can open.

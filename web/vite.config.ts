@@ -9,6 +9,7 @@ import { cadAssets } from './cadAssets'
 import { cspPlugin } from './csp'
 import { LICENSES_FILE, licensesPlugin } from './licenses'
 import { loadPortal, portalPlugin } from './portal'
+import { searchModelPlugin } from './searchModel'
 
 /** Absolute path of a file of this folder, whatever the current directory is. */
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -20,7 +21,9 @@ const aiUrls = (loadPortal(portalDirectory).portal.ai ?? []).map(({ url }) => ur
 export default defineConfig({
   // Sub-folder of the site on its host, with a slash at both ends.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(aiUrls), licensesPlugin(), portalPlugin(portalDirectory)],
+  plugins: [tailwindcss(), react(), cadAssets(), cspPlugin(aiUrls), licensesPlugin(), portalPlugin(portalDirectory), searchModelPlugin()],
+  // The model runs in a worker written as a module, like the rest of the site.
+  worker: { format: 'es' },
   css: {
     // The CAD viewer ships one invalid media query. It is dropped, as a browser would do,
     // instead of stopping the build.

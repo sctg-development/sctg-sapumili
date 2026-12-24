@@ -25,6 +25,6 @@ sed -n 's/^# public key: //p' "$root/demo/test-key-customer.txt" > "$work/keys/c
 cd "$root/rencrypt"
 cargo run --quiet -- -v encrypt --root "$work/documents" --path . \
   --keys "$work" --keys-public "$work/keys" \
-  --portal "$root/demo/portal/portal.yaml" --output "$public"
+  --portal "$root/demo/portal/portal.yaml" --search-model "$root/model" --output "$public"
 
 echo "Sign in with one of the keys of demo/test-key-*.txt"

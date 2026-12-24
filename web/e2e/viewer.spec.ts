@@ -150,6 +150,33 @@ test('search in the documents open to the reader', async ({ page }) => {
   await expect(page.locator('iframe[title="repair.pdf"]')).toBeVisible()
 })
 
+test('search by meaning, from another language', async ({ page }) => {
+  // The real model is downloaded and opened, on machines that may be slow.
+  test.setTimeout(120_000)
+  await page.goto('')
+  // It starts by itself, whatever the page, and shows that it does.
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await page.getByRole('link', { name: 'Search' }).click()
+  await expect(page.getByText('The search by meaning is on.')).toBeVisible({ timeout: 60_000 })
+  // Nothing in common with the page in English, not even a word. The original program finds a
+  // clear difference for this question, so a rounding cannot change the first result.
+  await page.getByRole('searchbox').fill('comment éviter que les tuyaux gèlent en hiver')
+  await expect(page.getByRole('status')).toHaveText('No document contains all these words.')
+  const suggestions = page.getByRole('region', { name: 'Close in meaning' })
+  await expect(suggestions.getByRole('link').first()).toContainText('winter.md', { timeout: 60_000 })
+  // The private documents are neither found nor suggested without a key.
+  await expect(suggestions).not.toContainText('repair.pdf')
+
+  // At the next visit, the files come from the disk: the download does not start again.
+  const requests: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/model/')) requests.push(request.url()) })
+  await page.reload()
+  await expect(page.getByText('The search by meaning is on.')).toBeVisible()
+  expect(requests).toEqual([])
+})
+
 test('pdf, and change of language', async ({ page }) => {
   await openDocument(page, 'Manuals', 'guide.pdf')
   const frame = page.locator('iframe[title="guide.pdf"]')

@@ -71,6 +71,26 @@ all the documents.
   be references.
 - **A warning** names each document whose text cannot be read. It is still published.
 
+### Search by meaning
+
+Add this option to `rencrypt encrypt` to also find synonyms, and documents in another language
+(French, English and Chinese):
+
+```sh
+--search-model "$VIEWER/model"
+```
+
+- **The first publication is longer:** about a second for two pages, on each processor. The next ones
+  only compute the new passages, thanks to `keys/vectors.json`. This file is as private as the
+  documents, and can be made again if it is lost.
+- **Each reader downloads about 45 MB, once.** It happens in the background on a fast connection, with
+  a bar at the bottom of the page to pause it. On a slow or mobile one, the reader decides.
+- **The results are suggestions.** They come after the documents that contain the exact words.
+- **Publish the documents again after an update of the viewer that changes the model.** Until then,
+  only words are searched.
+
+The files of the model are always in the built site, but no one downloads them without this option.
+
 ### DWG plans
 
 The viewer reads DXF only. When a DWG has no DXF next to it, `encrypt` says so. Export it

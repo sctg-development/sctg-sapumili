@@ -163,6 +163,10 @@ pub struct EncryptArgs {
     /// Skip the symbol index used by "go to definition", and the index of the search.
     #[arg(long)]
     pub skip_indexing: bool,
+    /// Folder of the language model, to also search by meaning: the folder `model` of Sapumili.
+    /// The vectors are kept in `<keys>/vectors.json`, which makes the next publications faster.
+    #[arg(long)]
+    pub search_model: Option<PathBuf>,
     /// Check everything and print the planned work, without writing any file.
     #[arg(long)]
     pub dry_run: bool,
@@ -205,6 +209,11 @@ impl EncryptArgs {
             portal: resolve_under(&root, &self.portal),
             output: resolve_under(&root, &self.output),
             skip_indexing: self.skip_indexing,
+            search_model: self
+                .search_model
+                .as_ref()
+                .map(|folder| resolve_under(&root, folder)),
+            vector_memory: resolve_under(&root, self.keys.join("vectors.json")),
             dry_run: self.dry_run,
             message_level,
         }
