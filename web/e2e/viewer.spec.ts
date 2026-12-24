@@ -41,6 +41,11 @@ const test = base.extend<{ problems: string[]; allowed: string }>({
         reportViolation(`${event.effectiveDirective} refused ${event.blockedURI} in ${event.sourceFile}`)
       })
     })
+    // The event above does not exist for the workers, where some viewers read their files. Their
+    // refusals are only written in the console. Those of the page would be counted twice.
+    page.on('console', (message) => {
+      if (message.worker() && message.type() === 'error' && message.text().includes('Content Security Policy')) problems.push(`policy: ${message.text().slice(0, 200)}`)
+    })
     page.on('pageerror', (error) => problems.push(`error: ${error.message}`))
     await use(problems)
     expect(problems).toEqual([])
@@ -162,10 +167,12 @@ test('source code, and go to definition', async ({ page }) => {
 })
 
 test('gerber board', async ({ page }) => {
-  await openDocument(page, 'Electronics', 'demo.gerber.zip')
-  // One of the few formats drawn as vectors, hence a real element to look for.
-  await expect(page.locator('main svg[viewBox]').first()).toBeVisible()
-  await page.waitForTimeout(2000)
+  await openDocument(page, 'Electronics', 'RP2040-minimal.gerber.zip')
+  // The icons of the toolbar are vector drawings too. Only a board repeats the shape of its pads,
+  // drawn once and then placed with `use`.
+  await expect.poll(() => page.locator('main svg use').count()).toBeGreaterThan(100)
+  // The board appears little by little: the picture would show an empty page.
+  await page.waitForTimeout(1000)
   await page.screenshot({ path: 'test-results/gerber.png' })
 })
 
