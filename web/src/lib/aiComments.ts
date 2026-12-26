@@ -41,7 +41,7 @@ export function splitSource(text: string, limit = PART_LENGTH): string[] {
 }
 
 /** Names given to the model, which understands them better than codes. */
-const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', fr: 'French', zh: 'Simplified Chinese' }
+export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', fr: 'French', zh: 'Simplified Chinese' }
 
 /**
  * Writes the request for one part.

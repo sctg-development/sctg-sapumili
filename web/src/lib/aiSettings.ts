@@ -13,6 +13,8 @@ export interface EndpointSettings {
 export interface AiSettings {
   endpoints: Record<string, EndpointSettings>
   current?: ModelChoice
+  /** True when private documents are sent without asking each time, by choice of the reader. */
+  skipWarning?: boolean
 }
 
 /** One model of one service. */
@@ -27,7 +29,7 @@ export interface ModelChoice {
  * It holds the address of the site, because several sites can share the same storage on a
  * host such as GitHub Pages. This avoids mixing them; it does not hide the keys from them.
  */
-const STORAGE_KEY = `sapumili.ai:${import.meta.env.BASE_URL}`
+export const STORAGE_KEY = `sapumili.ai:${import.meta.env.BASE_URL}`
 
 /** Reads the settings. Unreadable ones count as none: they are quick to enter again. */
 export function loadAiSettings(): AiSettings {
@@ -39,10 +41,11 @@ export function loadAiSettings(): AiSettings {
   }
 }
 
-/** Writes the settings, or erases everything when no key and no model is left. */
+/** Writes the settings, or erases everything when nothing chosen by the reader is left. */
 export function saveAiSettings(settings: AiSettings) {
   const used = Object.values(settings.endpoints).some(({ apiKey, models }) => apiKey || models.length > 0)
-  if (used) localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+  // The services of this computer need no key, but the choice about the warning still counts.
+  if (used || settings.skipWarning) localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
   else localStorage.removeItem(STORAGE_KEY)
 }
 

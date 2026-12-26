@@ -2,9 +2,10 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 import { Button, Modal } from '@heroui/react'
 import { Bot } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { endpointSettings, isLocal, saveAiSettings, type AiSettings, type EndpointSettings } from '../../lib/aiSettings'
+import { LANGUAGES, toLanguage } from '../../i18n'
+import { endpointSettings, isLocal, type AiSettings, type EndpointSettings } from '../../lib/aiSettings'
 import type { AiEndpoint } from '../../lib/portal'
 import { AiError, listModels } from '../../services/aiChat'
 
@@ -75,12 +76,47 @@ function EndpointForm({ endpoint, value, onChange }: EndpointFormProps) {
   )
 }
 
+/**
+ * Choice to send private documents without being asked each time.
+ *
+ * Turning it on needs a second step, with the consequences written in every language: the
+ * language of the interface may have been chosen by someone else on a shared computer.
+ */
+function SkipWarning({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  const { t, i18n } = useTranslation()
+  const [isAsking, setAsking] = useState(false)
+  const current = toLanguage(i18n.language)
+  // It opens below the visible part of the window: without this, the reader would believe that the
+  // box does not work. Always the same function, so that it only runs when the text appears.
+  const reveal = useCallback((element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' }), [])
+  // The language in use comes first.
+  const codes = [current, ...LANGUAGES.map(({ code }) => code).filter((code) => code !== current)]
+  return (
+    <div className="mt-4 space-y-2">
+      <label className="flex items-start gap-2 text-sm">
+        {/* Stays empty until the warning is accepted. Turning it off is immediate. */}
+        <input type="checkbox" checked={value} className="mt-1" onChange={() => { if (value) onChange(false); else setAsking(true) }} />
+        <span>{t('ai.skip_warning')}</span>
+      </label>
+      {isAsking && (
+        <div role="alert" ref={reveal} className="border border-red-700 rounded p-3 space-y-2 text-xs">
+          {codes.map((code) => <p key={code} lang={code}>{i18n.getFixedT(code)('ai.skip_warning_risks')}</p>)}
+          <div className="flex gap-2">
+            <button type="button" className="ai-button" onClick={() => { onChange(true); setAsking(false) }}>{t('ai.skip_warning_accept')}</button>
+            <button type="button" className="ai-button" onClick={() => setAsking(false)}>{t('ai.cancel')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Properties of {@link AiSettingsModal}. */
 interface AiSettingsModalProps {
   endpoints: AiEndpoint[]
   /** Settings in use, shown when the window opens. */
   settings: AiSettings
-  /** Called with the new settings, already saved, or with nothing when cancelled. */
+  /** Called with the new settings, which the parent keeps, or with nothing when cancelled. */
   onClose: (settings?: AiSettings) => void
 }
 
@@ -89,13 +125,6 @@ export default function AiSettingsModal({ endpoints, settings, onClose }: AiSett
   const { t } = useTranslation()
   // A copy, so that closing the window changes nothing.
   const [draft, setDraft] = useState(settings)
-
-  /** Keeps these settings in the browser, then closes the window. */
-  function save(next: AiSettings) {
-    saveAiSettings(next)
-    // The parent uses them at once, without reading the browser storage again.
-    onClose(next)
-  }
 
   /** Same settings, without the empty lines left in the lists of models. */
   function cleaned(): AiSettings {
@@ -125,11 +154,13 @@ export default function AiSettingsModal({ endpoints, settings, onClose }: AiSett
                   onChange={(value) => setDraft({ ...draft, endpoints: { ...draft.endpoints, [endpoint.url]: value } })} />
               ))}
             </div>
+            <SkipWarning value={draft.skipWarning ?? false} onChange={(skipWarning) => setDraft({ ...draft, skipWarning })} />
           </Modal.Body>
           <Modal.Footer>
-            {/* Useful on a shared computer, where nothing else erases them. */}
-            <Button variant="outline" onPress={() => save({ endpoints: {} })}>{t('ai.forget')}</Button>
-            <Button onPress={() => save(cleaned())}>{t('ai.save')}</Button>
+            {/* Useful on a shared computer, where nothing else erases them. The agreement to send
+                without asking goes away too: it belonged to the same person. */}
+            <Button variant="outline" onPress={() => onClose({ endpoints: {} })}>{t('ai.forget')}</Button>
+            <Button onPress={() => onClose(cleaned())}>{t('ai.save')}</Button>
           </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
