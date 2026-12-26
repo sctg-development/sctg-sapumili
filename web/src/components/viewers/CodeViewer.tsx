@@ -181,7 +181,6 @@ export default function CodeViewer({ node, data, nodes, focus, onNavigate }: Cod
         <AiCommentBar
           node={node}
           text={text}
-          endpoints={portal.ai}
           // Refused until the lists are read, when nothing is known yet.
           denied={manifest.tree?.aiDenied.has(node.path ?? '') ?? true}
           commented={commented?.text ?? null}

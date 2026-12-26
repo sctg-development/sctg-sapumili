@@ -58,7 +58,8 @@ In the browser:
   `name.github.io`, can read each other's browser storage. Give a confidential site its
   own domain name.
 - **The AI assistant sends documents outside.** Read [its page](ai.md#what-to-know-first)
-  before you allow it. Without `ai` in `portal.yaml`, no other server can be contacted.
+  before you allow it. A reader can turn off the question asked before each private document;
+  `denied_groups` is the only limit that they cannot remove. Without `ai` in `portal.yaml`, no other server can be contacted.
 - **The demonstration is not protected.** Its private keys, `demo/test-key-*.txt`, and
   its name secret are public on purpose. Never encrypt a real document for them.
 - **The Gerber viewer contains statistics code** from its authors. It is disabled, and

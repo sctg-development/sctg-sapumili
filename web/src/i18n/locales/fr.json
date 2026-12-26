@@ -113,7 +113,6 @@
     "cancel": "Annuler",
     "send": "Envoyer",
     "confirm": "Ce document est privé. L'envoyer à {{host}} ({{model}}), en {{count}} partie(s) ?",
-    "progress": "Partie {{part}} sur {{total}} : {{length}} caractères reçus",
     "denied": "L'éditeur du site n'autorise pas l'assistant IA pour ce document.",
     "version": "Version",
     "original": "Original",
@@ -127,7 +126,47 @@
       "model": "Ce modèle ou cette adresse n'existe pas.",
       "quota": "Limite atteinte, ou plus de crédit chez ce service.",
       "cut": "La réponse s'est arrêtée avant la fin. Rien n'a été gardé. Réessayez, ou choisissez un modèle qui écrit de plus longues réponses.",
-      "server": "Le service a échoué."
+      "server": "Le service a échoué.",
+      "format": "Le service refuse ce document. Le modèle n'accepte peut-être pas ce type de fichier ou sa taille : essayez un autre modèle."
+    },
+    "stages": {
+      "sent": "Envoyé. En attente du service…",
+      "accepted": "Le service a répondu. Le modèle se prépare…",
+      "thinking": "Le modèle réfléchit…",
+      "writing": "Le modèle écrit"
+    },
+    "part": "Partie {{part}} sur {{total}}.",
+    "characters": "{{count}} caractères reçus",
+    "long_wait": "C'est normal : certains modèles réfléchissent une minute ou plus avant le premier mot. N'actualisez pas la page : la réponse serait perdue et le service en facturerait une seconde.",
+    "skip_warning": "Envoyer les documents privés sans me demander à chaque fois",
+    "skip_warning_risks": "Les documents privés seront envoyés, sans chiffrement, au service d'IA choisi dès le premier clic, sans autre question. Cela vaut pour tous les documents et tous les services, y compris ceux ajoutés plus tard. Le service peut les conserver. Assurez-vous d'avoir le droit de les envoyer.",
+    "skip_warning_accept": "J'ai compris : ne plus demander",
+    "no_warning": "Envoi sans confirmation",
+    "ask": {
+      "title": "Interroger l'IA",
+      "hint": "Choisissez une question ou écrivez la vôtre. Le document est envoyé au service d'IA à chaque question.",
+      "question": "Votre question",
+      "copy": "Copier la réponse",
+      "check": "Écrit par une IA : vérifiez les valeurs dans le document avant de les utiliser.",
+      "notes": {
+        "truncated": "Document long : seul le début est envoyé.",
+        "reduced": "Grande image : elle est réduite avant l'envoi.",
+        "texts_only": "Seuls les textes et les données de ce dessin sont envoyés, pas le dessin lui-même."
+      },
+      "questions": {
+        "summary": "Résumer",
+        "describe": "Décrire",
+        "read_text": "Lire le texte",
+        "translate": "Traduire",
+        "values": "Lister les valeurs",
+        "steps": "Faire une liste de contrôle",
+        "circuit": "Expliquer le circuit",
+        "review": "Points à vérifier",
+        "parts": "Lister les composants",
+        "explain_code": "Expliquer ce fichier",
+        "risks": "Chercher les risques",
+        "check_data": "Vérifier les données"
+      }
     }
   }
 }

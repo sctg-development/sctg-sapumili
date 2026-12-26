@@ -1,9 +1,10 @@
 // Copyright (c) 2025-2026 Ronan LE MEILLAT, SCTG Development
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 import { Button } from '@heroui/react'
-import { LogOut, Search } from 'lucide-react'
+import { LogOut, Search, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useAi } from '../../context/AiContext'
 import { useAuth } from '../../context/AuthContext'
 import { useLibrary } from '../../context/LibraryContext'
 import portal from 'virtual:portal'
@@ -15,6 +16,7 @@ export default function AppNavbar() {
   const { t, i18n } = useTranslation()
   const { session, logout, setAsking } = useAuth()
   const { manifest } = useLibrary()
+  const { openSettings } = useAi()
   const navigate = useNavigate()
   // The browser may announce `fr-CA`, while our texts are only sorted by language.
   const current = toLanguage(i18n.language)
@@ -83,6 +85,13 @@ export default function AppNavbar() {
             </button>
           ))}
         </div>
+        {/* Also without a session: the assistant works on the public documents. Absent when the
+            site has no assistant, which is the only thing to set. */}
+        {portal.ai && (
+          <button type="button" aria-label={t('ai.settings')} title={t('ai.settings')} onClick={openSettings} className="p-2 text-ink-600 hover:text-ink-800 shrink-0">
+            <Settings className="size-4" />
+          </button>
+        )}
         {/* A site without private part needs no key, so it does not mention any. */}
         {!session && manifest.hasPrivatePart && (
           <Button variant="outline" size="sm" onPress={() => setAsking(true)}>{t('auth.login')}</Button>

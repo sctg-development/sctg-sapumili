@@ -2,6 +2,7 @@
 // Licensed under the SCTG Development Non-Commercial License v2.0 (see LICENSE.md).
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
+import { AiProvider } from './context/AiContext'
 import { AuthProvider } from './context/AuthContext'
 import { LibraryProvider } from './context/LibraryContext'
 import { SearchModelProvider } from './context/SearchModelContext'
@@ -23,15 +24,18 @@ export default function App() {
         <LibraryProvider>
           {/* Above the pages, so that the download goes on when the reader changes page. */}
           <SearchModelProvider>
-            <Layout>
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/section/:sectionId" element={<Section />} />
-                <Route path="/search" element={<Search />} />
-                {/* An old bookmark is better served by the home page than by an error. */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Layout>
+            {/* Around the layout too: its navigation bar opens the settings. */}
+            <AiProvider>
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/section/:sectionId" element={<Section />} />
+                  <Route path="/search" element={<Search />} />
+                  {/* An old bookmark is better served by the home page than by an error. */}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Layout>
+            </AiProvider>
           </SearchModelProvider>
         </LibraryProvider>
       </AuthProvider>

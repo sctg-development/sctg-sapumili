@@ -121,12 +121,24 @@ by name, so that the sections and the groups can never reach the public code; a 
 headers. The development server does not have it: check a new viewer or dependency with
 `npm run test:e2e`, which reports each refusal.
 
+### Sign-in window
+
+`components/auth/AuthModal.tsx` is written by hand. The `Modal` of HeroUI disables everything outside
+the window, including what is added to the page later, so the menu of a password manager cannot be used.
+`Layout` disables only the page of the site. The names of the fields follow the advice of 1Password; a
+browser test plays the part of such a program, but the real ones must be tried by hand (done with 1Password in Edge).
+
 ### AI assistant
 
+- `context/AiContext.tsx` holds the settings. `hooks/useAiRequest.ts` is the only path to a service:
+  settings, agreement, progress, failure. Every new function must use it, as it decides when a private
+  document may leave.
+- `lib/aiMaterial.ts` prepares each type of document, and `lib/aiQuestions.ts` holds the ready-made
+  questions. To support a new type, change both, and add its limits to the notes shown to the reader.
 - `services/aiChat.ts` uses the protocol modules of the AI SDK, `@ai-sdk/openai-compatible`
   and `@ai-sdk/anthropic`, but sends the requests itself. Do not add the main `ai` package:
   it brings the gateway and the account tools of its publisher. An answer that stops before its end is
-  an error, never a result.
+  an error, never a result. It also reports each stage, so that a slow model does not look broken.
 - `lib/aiComments.ts` cuts large files, then compares the code before and after with the
   grammars of the editor. Comments and empty lines are ignored.
 - `web/csp.ts` adds the addresses of `portal.yaml` to the policy of the main page only.

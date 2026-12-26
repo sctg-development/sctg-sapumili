@@ -20,7 +20,8 @@ the reserved documents are unreadable, for visitors and for the host.
 | [`docs/`](docs/README.md) | Manual |
 | [`scripts/`](scripts) | Checks of the project rules |
 
-An optional [AI assistant](docs/ai.md) explains source code, with the own key of each reader.
+An optional [AI assistant](docs/ai.md) answers questions about the documents and comments source code, with the own key
+of each reader.
 
 ## Try it online
 

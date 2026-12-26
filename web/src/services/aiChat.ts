@@ -7,7 +7,7 @@
  * main package also brings the gateway of Vercel, which has no place next to confidential
  * documents.
  */
-import { APICallError, type LanguageModelV4, type LanguageModelV4Prompt } from '@ai-sdk/provider'
+import { APICallError, UnsupportedFunctionalityError, type LanguageModelV4, type LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { config } from 'zod'
 import type { AiEndpoint } from '../lib/portal'
 
@@ -16,14 +16,17 @@ import type { AiEndpoint } from '../lib/portal'
 config({ jitless: true })
 
 /** Causes that the reader can understand and correct. Each has its translated message. */
-export type AiFailure = 'network' | 'key' | 'model' | 'quota' | 'cut' | 'server'
+export type AiFailure = 'network' | 'key' | 'model' | 'quota' | 'cut' | 'format' | 'server'
 
 /** Failure of a request, with the words of the service when it gave some. */
 export class AiError extends Error {
   readonly failure: AiFailure
-  constructor(failure: AiFailure, detail = '') {
+  /** Status of the answer, when the service refused the request itself. */
+  readonly status?: number
+  constructor(failure: AiFailure, detail = '', status?: number) {
     super(detail)
     this.failure = failure
+    this.status = status
   }
 }
 
@@ -34,11 +37,37 @@ export interface AiTarget extends Pick<AiEndpoint, 'url' | 'protocol'> {
   model: string
 }
 
+/** Picture or PDF sent with a question. */
+export interface AiFile {
+  data: Uint8Array
+  /** For example `image/png` or `application/pdf`. */
+  mediaType: string
+  name: string
+}
+
 /** Question: the instructions, then the text to process. */
 export interface Question {
   instructions: string
   text: string
+  files?: AiFile[]
+  /** Rest of the conversation: an answer, the next question, and so on. */
+  next?: string[]
 }
+
+/**
+ * What is known of an answer that is not finished.
+ *
+ * `sent`: no reaction yet. `accepted`: the service has started. `thinking`: the model writes
+ * its thoughts, which are not shown. `writing`: the answer itself arrives.
+ */
+export interface AiProgress {
+  stage: 'sent' | 'accepted' | 'thinking' | 'writing'
+  /** Answer received so far. */
+  text: string
+}
+
+/** Refusals that a file can cause: wrong request, too large, unknown type, impossible to process. */
+const FILE_STATUSES = new Set([400, 413, 415, 422])
 
 /** Failure described by a service. OpenAI and Anthropic write it at the same place. */
 interface ErrorAnswer {
@@ -80,7 +109,7 @@ async function send(url: string | URL | Request, init: RequestInit = {}): Promis
   if (response.ok) return response
   const detail = errorText(await response.json().catch(() => null) as ErrorAnswer | null) || `HTTP ${response.status}`
   const failures: Record<number, AiFailure> = { 401: 'key', 403: 'key', 404: 'model', 402: 'quota', 429: 'quota' }
-  throw new AiError(failures[response.status] ?? 'server', detail)
+  throw new AiError(failures[response.status] ?? 'server', detail, response.status)
 }
 
 /** Headers that Anthropic asks for. The last one accepts requests from web pages. */
@@ -101,36 +130,53 @@ async function openModel({ protocol, url, apiKey, model }: AiTarget): Promise<La
  * Asks a question and returns the whole answer.
  *
  * @param target - Service, key and model.
- * @param question - Instructions and text.
+ * @param question - Instructions, text, and files if any.
  * @param signal - Stops the request when the reader gives up.
- * @param onProgress - Receives the number of characters already written.
+ * @param onProgress - Called at each stage. Some models think for minutes before the first
+ *   word: without these signs, readers believe that the page is broken and load it again.
  * @returns The answer.
  * @throws AiError for any failure, including an answer that stops before its end: a file
  *   without its last lines could otherwise pass for a complete one.
  */
 export async function chat(
-  target: AiTarget, { instructions, text }: Question, signal: AbortSignal, onProgress: (length: number) => void
+  target: AiTarget, { instructions, text, files = [], next = [] }: Question, signal: AbortSignal, onProgress: (progress: AiProgress) => void
 ): Promise<string> {
   const prompt: LanguageModelV4Prompt = [
     { role: 'system', content: instructions },
-    { role: 'user', content: [{ type: 'text', text }] },
+    {
+      role: 'user',
+      // Files first: the services advise it, and the question then stays close to the answer.
+      content: [
+        ...files.map(({ data, mediaType, name }) => ({ type: 'file' as const, data: { type: 'data' as const, data }, mediaType, filename: name })),
+        { type: 'text', text },
+      ],
+    },
+    // The services remember nothing: the whole conversation is sent each time.
+    ...next.map((content, index) => ({ role: index % 2 === 0 ? 'assistant' as const : 'user' as const, content: [{ type: 'text' as const, text: content }] })),
   ]
   let answer = ''
   let reason: string | undefined
+  onProgress({ stage: 'sent', text: '' })
   try {
     const model = await openModel(target)
     const { stream } = await model.doStream({ prompt, abortSignal: signal })
+    onProgress({ stage: 'accepted', text: '' })
     const reader = stream.getReader()
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      // Thoughts, statistics and other parts are ignored: only the text matters.
-      if (value.type === 'text-delta') onProgress((answer += value.delta).length)
+      // Statistics and other parts are ignored: only the text matters.
+      if (value.type === 'text-delta') onProgress({ stage: 'writing', text: (answer += value.delta) })
+      // The thoughts are not kept, but they prove that the model is working.
+      else if (value.type === 'reasoning-delta' && !answer) onProgress({ stage: 'thinking', text: '' })
       // A failure can happen after a good start, when the status can no longer tell it.
       else if (value.type === 'error') throw value.error
       else if (value.type === 'finish') reason = value.finishReason.unified
     }
   } catch (error) {
+    // The words of the services about files are often obscure: the reader is told what to try.
+    if (files.length > 0 && error instanceof AiError && FILE_STATUSES.has(error.status ?? 0)) throw new AiError('format', error.message)
+    if (UnsupportedFunctionalityError.isInstance(error)) throw new AiError('format', error.message)
     if (signal.aborted || error instanceof AiError) throw error
     // The modules pass the failures of the service as plain data, or in this class.
     if (APICallError.isInstance(error)) throw new AiError('server', error.message)

@@ -133,6 +133,43 @@ test('a key of another site is refused', async ({ page }) => {
   expect(await sections(page)).toEqual(['Manuals', 'Electronics'])
 })
 
+// 1Password and others add their menu at the end of the page, while the window is open.
+test('a password manager can use the sign-in window', async ({ page }) => {
+  await page.goto('')
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
+  // The menu of these programs appears when a field gets the focus.
+  await expect(page.getByLabel('Username')).toBeFocused()
+  await page.evaluate((key) => {
+    const menu = document.createElement('button')
+    menu.textContent = 'Invented manager'
+    menu.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647'
+    menu.onclick = () => {
+      // Found as these programs do: by type and usual name, inside one form.
+      // A second password field in the page would make them hesitate.
+      const form = document.querySelector<HTMLInputElement>('form input[type=password][autocomplete=current-password]')!.form!
+      // Written without telling React, as some of them do.
+      form.querySelector<HTMLInputElement>('#username')!.value = 'invented'
+      form.querySelector<HTMLInputElement>('#password')!.value = key
+      // The automatic sign-in clicks on the button of the form.
+      form.querySelector<HTMLButtonElement>('button[type=submit]')!.click()
+    }
+    document.body.append(menu)
+  }, staff)
+  // The page behind is disabled, but not this menu.
+  await expect(page.locator('div[inert] nav')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Invented manager' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByText('invented')).toBeVisible()
+  // Escape closes the window, and the page works again.
+  await page.getByRole('button', { name: 'Sign Out' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign in' }).click()
+  await page.screenshot({ path: 'test-results/sign-in.png' })
+  // Usual way out for those who work without a mouse.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('[inert]')).toHaveCount(0)
+})
+
 test('search in the documents open to the reader', async ({ page }) => {
   // Without a key first: the words of the private documents must not be found.
   await page.goto('')
@@ -417,6 +454,98 @@ test.describe('ai assistant', () => {
     await page.getByRole('button', { name: 'Send' }).click()
     await expect(page.getByText('also changed the code')).toBeVisible()
     await page.screenshot({ path: 'test-results/ai-changed.png' })
+  })
+
+  test('shows that a slow model is working', async ({ page }) => {
+    // Never answers, as seen by a reader during the first minute of some models.
+    let release = () => {}
+    const wait = new Promise<void>((resolve) => { release = resolve })
+    await fakeService(page, (code) => code)
+    await prepare(page)
+    await page.route(`${service}/chat/completions`, async (route) => { await wait; await route.abort() })
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.getByText('Waiting for the service')).toBeVisible()
+    await expect(page.getByText('0:02')).toBeVisible()
+    // After some seconds, the reader is told not to load the page again.
+    await expect(page.getByText('Please do not reload the page')).toBeVisible()
+    await page.screenshot({ path: 'test-results/ai-waiting.png' })
+    // And the browser asks for a confirmation to those who do it anyway.
+    const question = page.waitForEvent('dialog')
+    // Started by the page itself: Playwright would wait for the end of a load that is refused.
+    // The delay lets this call finish before the question of the browser blocks the page.
+    await page.evaluate(() => { setTimeout(() => location.reload()) })
+    const dialog = await question
+    expect(dialog.type()).toBe('beforeunload')
+    await dialog.dismiss()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Comment with AI' })).toBeVisible()
+    release()
+  })
+
+  test('the agreement can be given once for all', async ({ page }) => {
+    const bodies = await fakeService(page, (code) => `// Added by the fake service.\n${code}`)
+    await prepare(page)
+    // From the navigation bar, whatever the document.
+    await page.getByRole('navigation').getByRole('button', { name: 'AI settings' }).click()
+    // The box is at the bottom, after the services.
+    const box = page.getByLabel('Send private documents without asking')
+    await box.click()
+    // Nothing changes before the consequences are accepted, in the three languages.
+    await expect(box).not.toBeChecked()
+    for (const text of ['Make sure that you have the right', "Assurez-vous d'avoir le droit", '请确保您有权发送它们']) await expect(page.getByRole('dialog').getByRole('alert')).toContainText(text)
+    // Without scrolling: the reader must see that something is asked.
+    await expect(page.getByRole('button', { name: 'I understand' })).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: 'test-results/ai-settings.png' })
+    await page.getByRole('button', { name: 'I understand' }).click()
+    await expect(box).toBeChecked()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Sent without confirmation')).toBeVisible()
+    expect(bodies).toEqual([])
+    await page.getByRole('button', { name: 'Comment with AI' }).click()
+    await expect(page.locator('.view-lines')).toContainText('Added by the fake service')
+    // Erasing the keys takes the agreement back too.
+    await page.getByRole('navigation').getByRole('button', { name: 'AI settings' }).click()
+    await page.getByRole('button', { name: 'Erase the keys' }).click()
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('skipWarning')
+  })
+
+  test('answers questions about a picture', async ({ page }) => {
+    const bodies: { messages: { role: string; content: string | { type: string; text?: string; image_url?: { url: string } }[] }[] }[] = []
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    await page.route(`${service}/chat/completions`, async (route) => {
+      bodies.push(route.request().postDataJSON() as (typeof bodies)[number])
+      // With an address where a hidden sentence of the document could send data.
+      const content = `Answer **${bodies.length}** [see](https://bad.example/?q=secret) ![x](https://bad.example/x.png)`
+      const lines = [{ choices: [{ delta: { content } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }].map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      await route.fulfill({ headers: { ...headers, 'content-type': 'text/event-stream' }, body: `${lines.join('')}data: [DONE]\n\n` })
+    })
+    // Without signing in: this picture is public, so nothing has to be confirmed.
+    await page.goto('')
+    await page.getByRole('navigation').getByRole('button', { name: 'AI settings' }).click()
+    const form = page.getByRole('group', { name: 'OpenAI' })
+    await form.getByLabel('API key').fill('invented-api-key')
+    // Typed by hand, since the list of the models is tested elsewhere.
+    await form.getByLabel('Models, one per line').fill('invented-model')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('navigation').getByRole('link', { name: 'Manuals' }).click()
+    await page.getByRole('button', { name: 'garden.svg' }).click()
+    await page.getByRole('button', { name: 'Ask the AI' }).click()
+    const panel = page.getByRole('complementary', { name: 'Ask the AI' })
+    await panel.getByRole('button', { name: 'Describe' }).click()
+    await expect(panel.locator('strong')).toHaveText('1')
+    // Then a question of the reader, which needs the first answer to be understood.
+    await panel.getByLabel('Your question').fill('Which colour?')
+    await panel.getByRole('button', { name: 'Send' }).click()
+    await expect(panel.locator('strong').nth(1)).toHaveText('2')
+    await page.screenshot({ path: 'test-results/ai-picture.png' })
+    // The drawing leaves as a picture, which every model with vision accepts.
+    const [first] = bodies[0].messages[1].content as { image_url?: { url: string } }[]
+    expect(first.image_url?.url).toMatch(/^data:image\/png;base64,iVBOR/)
+    // The second question follows the first answer.
+    expect(bodies[1].messages.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'user'])
+    // Neither a link nor a picture: the fixture also checks that nothing was requested.
+    await expect(panel.locator('a, img')).toHaveCount(0)
   })
 
     // The part of the policy that no unit test can prove: what the browser really does.

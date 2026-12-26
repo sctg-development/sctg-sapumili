@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanAnswer, findCodeChange, splitSource } from '../src/lib/aiComments'
 import { loadAiSettings, saveAiSettings, usableModels } from '../src/lib/aiSettings'
 import type { AiEndpoint } from '../src/lib/portal'
-import { chat, listModels, type AiError, type AiTarget } from '../src/services/aiChat'
+import { chat, listModels, type AiError, type AiProgress, type AiTarget, type Question } from '../src/services/aiChat'
 
 // Each test replaces `fetch` in its own way.
 afterEach(() => vi.unstubAllGlobals())
@@ -95,7 +95,8 @@ describe('chat', () => {
     vi.stubGlobal('fetch', fetch)
     return fetch
   }
-  const ask = (to: AiTarget = target) => chat(to, { instructions: 'i', text: 't' }, new AbortController().signal, () => undefined)
+  const ask = (to: AiTarget = target, more: Partial<Question> = {}, onProgress: (progress: AiProgress) => void = () => undefined) =>
+    chat(to, { instructions: 'i', text: 't', ...more }, new AbortController().signal, onProgress)
   /** Cause of the failure, as shown to the reader. */
   const failure = () => ask().then(() => 'none', (error: AiError) => error.failure)
 
@@ -108,6 +109,37 @@ describe('chat', () => {
     expect(init).toMatchObject({ redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' })
     // Some browsers would refuse to send this header to another site.
     expect(new Headers(init.headers).has('user-agent')).toBe(false)
+  })
+
+  // Without these signs, readers believe that the page is broken and load it again.
+  it('tells each stage, even when the model thinks first', async () => {
+    // In the order received, to be compared with the order expected by the reader.
+    const stages: string[] = []
+    answer(`${event({ choices: [{ delta: { reasoning_content: 'hidden' } }] })}${piece('a')}${piece('b', 'stop')}data: [DONE]\n\n`)
+    expect(await ask(target, {}, ({ stage, text }) => stages.push(stage + text))).toBe('ab')
+    // The thoughts are announced but never given.
+    expect(stages).toEqual(['sent', 'accepted', 'thinking', 'writinga', 'writingab'])
+  })
+
+  it('sends a picture and the former answers', async () => {
+    const files = [{ data: new Uint8Array([1, 2, 3]), mediaType: 'image/png', name: 'a.png' }]
+    const more = { files, next: ['first answer', 'second question'] }
+    const sent = (fetch: ReturnType<typeof answer>) => JSON.parse((fetch.mock.calls[0] as [string, { body: string }])[1].body) as { messages: { role: string; content: unknown }[] }
+    // Same question for the two protocols, which write the pictures differently.
+    let fetch = answer(`${piece('a', 'stop')}data: [DONE]\n\n`)
+    await ask(target, more)
+    const { messages } = sent(fetch)
+    expect(messages.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'user'])
+    // AQID: the three bytes above, in the only form that both protocols accept.
+    expect(messages[1].content).toMatchObject([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AQID' } }, { type: 'text', text: 't' }])
+    fetch = answer(anthropic('a', 'end_turn'))
+    await ask({ ...target, protocol: 'anthropic' }, more)
+    expect(sent(fetch).messages[0].content).toMatchObject([{ type: 'image', source: { data: 'AQID' } }, { type: 'text', text: 't' }])
+    // Refused by a model without vision. The same status without a file means something else.
+    answer('{"error":{"message":"no image"}}', 400)
+    await expect(ask(target, more)).rejects.toMatchObject({ failure: 'format', message: 'no image' })
+    answer('{"error":{"message":"no"}}', 400)
+    await expect(ask()).rejects.toMatchObject({ failure: 'server' })
   })
 
   it('speaks the language of Anthropic too', async () => {
@@ -175,6 +207,9 @@ describe('settings', () => {
     expect(names()).toEqual(['b'])
     saveAiSettings({ endpoints: { 'https://ai.example/v1': { apiKey: 'k', models: ['c'] }, 'https://old.example': { apiKey: 'k', models: ['z'] } } })
     expect(names()).toEqual(['c', 'b'])
+    // This choice must survive without any key: a program on this computer needs none.
+    saveAiSettings({ endpoints: {}, skipWarning: true })
+    expect(loadAiSettings().skipWarning).toBe(true)
     // Nothing must remain once the keys are erased.
     saveAiSettings({ endpoints: {} })
     expect(localStorage.length).toBe(0)

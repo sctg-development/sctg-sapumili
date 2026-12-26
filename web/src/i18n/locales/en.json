@@ -113,7 +113,6 @@
     "cancel": "Cancel",
     "send": "Send",
     "confirm": "This document is private. Send it to {{host}} ({{model}}), in {{count}} part(s)?",
-    "progress": "Part {{part}} of {{total}}: {{length}} characters received",
     "denied": "The publisher does not allow the AI assistant for this document.",
     "version": "Version",
     "original": "Original",
@@ -127,7 +126,47 @@
       "model": "This model or this address does not exist.",
       "quota": "Limit reached, or no credit left at this service.",
       "cut": "The answer stopped before the end. Nothing was kept. Try again, or choose a model that writes longer answers.",
-      "server": "The service failed."
+      "server": "The service failed.",
+      "format": "The service refuses this document. The model may not accept this type of file or its size: try another model."
+    },
+    "stages": {
+      "sent": "Sent. Waiting for the service…",
+      "accepted": "The service has answered. The model is preparing…",
+      "thinking": "The model is thinking…",
+      "writing": "The model is writing"
+    },
+    "part": "Part {{part}} of {{total}}.",
+    "characters": "{{count}} characters received",
+    "long_wait": "This is normal: some models think for one minute or more before the first word. Please do not reload the page: the answer would be lost, and the service would charge a second one.",
+    "skip_warning": "Send private documents without asking me each time",
+    "skip_warning_risks": "Private documents will be sent, unencrypted, to the selected AI service at the first click, without any other question. This applies to all the documents and to all the services, including those added later. The service may keep them. Make sure that you have the right to send them.",
+    "skip_warning_accept": "I understand: do not ask again",
+    "no_warning": "Sent without confirmation",
+    "ask": {
+      "title": "Ask the AI",
+      "hint": "Choose a question or write your own. The document is sent to the AI service with each question.",
+      "question": "Your question",
+      "copy": "Copy the answer",
+      "check": "Written by an AI: check the values in the document before you use them.",
+      "notes": {
+        "truncated": "Long document: only its beginning is sent.",
+        "reduced": "Large picture: it is reduced before it is sent.",
+        "texts_only": "Only the texts and the data of this drawing are sent, not the drawing itself."
+      },
+      "questions": {
+        "summary": "Summarise",
+        "describe": "Describe",
+        "read_text": "Read the text",
+        "translate": "Translate",
+        "values": "List the values",
+        "steps": "Make a checklist",
+        "circuit": "Explain the circuit",
+        "review": "Points to check",
+        "parts": "List the parts",
+        "explain_code": "Explain this file",
+        "risks": "Find the risks",
+        "check_data": "Check the data"
+      }
     }
   }
 }
