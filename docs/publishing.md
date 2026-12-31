@@ -45,6 +45,7 @@ the same place in the other language folder.
 | Format | Extensions | Shown with |
 |---|---|---|
 | Plan | `.dxf` | CAD viewer: layers, zoom, measurements |
+| 3D model | `.FCStd` | FreeCAD viewer: tree of the parts, views, section |
 | Circuit board, for manufacturing | `.gerber.zip` | Gerber viewer |
 | Circuit board, schematic | `.kicad_pcb`, `.kicad_sch` | KiCad viewer: layers, nets, parts |
 | Document | `.pdf` | Viewer of the browser |
@@ -62,7 +63,7 @@ accents are right. The download gives the original file.
 
 ### What the search finds
 
-The words of PDF files, drawings, spreadsheets, KiCad files, pages and sources, and the names of
+The words of PDF files, drawings, spreadsheets, KiCad files, parts of 3D models, pages and sources, and the names of
 all the documents.
 
 - **Scanned pages, and PDF files made of curves**, hold no text: only their name is found. Many
@@ -110,6 +111,25 @@ be installed separately. If it is not found, give its place with `--tool`.
   the old one.
 - The DWG itself is never published. The DXF contains the same information, including
   hidden layers and the names of its authors.
+
+### FreeCAD
+
+The native `.FCStd` file is published as it is, and read in the browser: neither the reader nor the
+publisher needs FreeCAD. Tested with files of FreeCAD 26.3.
+
+- **The file holds more than the picture.** The reader can download it, with its sketches, its hidden
+  parts, its tables and the name of its author. For the shape alone, export a STEP file in a new
+  document, and publish that document.
+- **Hidden parts** are in the tree, switched off. The reader can show them.
+- **Colours** exist only in files saved from the window of FreeCAD. A model made by a script gets
+  one quiet colour per part.
+- **Linked files:** a part that is in another file is listed, but cannot be shown. Save the assembly
+  as a single file.
+- **Not shown:** sketches, tables, drawings, meshes, colours changed on a link, and shapes saved in
+  the binary format (a preference of FreeCAD, off by default).
+- **Sections are not filled:** a cut part looks hollow, as with the clipping plane of FreeCAD.
+- **Large models:** a part with thousands of faces, such as a complete circuit board, can take ten
+  seconds or more. The others appear before it.
 
 ### KiCad
 

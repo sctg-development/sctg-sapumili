@@ -19,6 +19,8 @@ const OTHERS: Record<string, string> = {
   'Material Symbols, by Google, reduced to a few icons': 'vendor/kicanvas/LICENSE-material-symbols.txt',
   'paraphrase-multilingual-MiniLM-L12-v2, by the authors of Sentence Transformers, reduced to three languages': '../model/LICENSE.txt',
   'ONNX Runtime Web, by Microsoft': 'vendor/onnxruntime/LICENSE.txt',
+  'occt-import-js, by Viktor Kovacs': 'node_modules/occt-import-js/dist/license.occt-import-js.txt',
+  'OpenCascade Technology, by Open Cascade': 'node_modules/occt-import-js/dist/license.occt.txt',
   'Share Tech Mono, font of the plans': 'node_modules/@fontsource/share-tech-mono/LICENSE',
 }
 

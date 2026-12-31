@@ -235,6 +235,39 @@ test('dxf plan', async ({ page }) => {
   await page.screenshot({ path: 'test-results/dxf.png' })
 })
 
+test('freecad model, from its native file', async ({ page }) => {
+  await openDocument(page, 'Plans', 'valve.FCStd')
+  const status = page.getByRole('main').getByRole('status')
+  // The status only shows a size once all the parts are there.
+  // Size given by FreeCAD, without the hidden tool: 60 mm for the flanges, 72 + 6 for the rods.
+  await expect(status).toHaveText('60 × 60 × 75 mm', { timeout: 30_000 })
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: 'test-results/freecad.png' })
+
+  const parts = page.getByRole('navigation', { name: 'Parts of the model' })
+  // A copy of the flange: its size proves that the link was followed.
+  await parts.getByRole('button', { name: 'Upper flange', exact: true }).click()
+  await expect(status).toHaveText('60 × 60 × 6 mm')
+  // Hidden by the author, and only read now.
+  await parts.getByRole('button', { name: 'Show Assembly tool' }).click()
+  await parts.getByRole('button', { name: 'Assembly tool', exact: true }).click()
+  await expect(status).toHaveText('80 × 80 × 5 mm')
+  // Switched off again, or it would count in the front view below.
+  await parts.getByRole('button', { name: 'Show Assembly tool' }).click()
+
+  // A click in the middle of the front view meets the name plate, in front of the tube.
+  await page.getByRole('button', { name: 'Front' }).click()
+  const canvas = page.locator('main canvas')
+  const { width, height } = (await canvas.boundingBox())!
+  await canvas.click({ position: { x: width / 2, y: height / 2 } })
+  await expect(status).toHaveText('20 × 2 × 10 mm')
+  // Half of the model is removed, which shows the tube and the hole of the flanges.
+  await page.getByRole('button', { name: 'Y', exact: true }).click()
+  await page.getByRole('button', { name: '3D view' }).click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: 'test-results/freecad-section.png' })
+})
+
 test('source code, and go to definition', async ({ page }) => {
   await openDocument(page, 'Source code', 'pump.cpp')
   await page.getByText('currentSpeed').first().waitFor()

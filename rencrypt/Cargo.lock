@@ -2225,6 +2225,7 @@ dependencies = [
  "tree-sitter-typescript",
  "unicode-normalization",
  "walkdir 2.5.1",
+ "zip",
 ]
 
 [[package]]

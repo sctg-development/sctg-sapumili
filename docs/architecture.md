@@ -156,6 +156,24 @@ packages by itself. Add to `web/licenses.ts` any file that comes from elsewhere.
 removes the fonts that it downloads from Google. `KicadViewer.tsx` gives it the files as
 text inside the page: it never requests anything.
 
+### FreeCAD viewer
+
+```text
+.FCStd ──► lib/freecad.ts ──► tree, places, colours ──► lib/freecadScene.ts (three.js)
+                    └──► shapes ──► workers/freecad.worker.ts (OpenCascade) ──► triangles ──┘
+```
+
+A `.FCStd` file is a ZIP archive: `Document.xml` for the objects, `GuiDocument.xml` for the colours,
+and one file per shape. We read the first two by ourselves, and OpenCascade, the kernel of FreeCAD, reads
+the shapes. It comes from [occt-import-js](https://github.com/kovacsv/occt-import-js), under LGPL:
+its program stays a file of its own, which anyone can replace.
+
+- **The place of a part is already in its shape file.** `freecad.ts` removes it, then applies the one of
+  the tree. A link ignores the place of its target, unless `LinkTransform` says the opposite.
+- **The precision** is the one of the window of FreeCAD: 0.2 % of the size of the part.
+- **WebAssembly runs in a worker**, for the same reasons as the search by meaning.
+- Files of FreeCAD 26.3 were compared with FreeCAD itself: 127 visible parts, at the same place within 0.08 mm.
+
 ### CAD viewer
 
 It is a Vue application, so it runs in a frame (`cad.html`). The frame says that it is

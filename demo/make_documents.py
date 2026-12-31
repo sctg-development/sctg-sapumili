@@ -172,6 +172,8 @@ def main() -> int:
     (root / "Manuals/en/internal/repair.pdf").write_bytes(pdf("Repair", "For the staff only."))
     (root / "Manuals/fr/internal/repair.pdf").write_bytes(pdf("Reparation", "Pour les employes."))
     # Plans need no language folder: a drawing is the same for everyone.
+    # Made by FreeCAD, which few machines have: see `make_model.py`.
+    shutil.copy(here / "models/valve.FCStd", root / "Plans")
     (root / "Plans/flange.dxf").write_bytes(dxf("DEMO FLANGE"))
     # One folder per language, to try the colours and the navigation between files.
     shutil.copytree(here / "source", root / "Source")

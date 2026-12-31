@@ -96,6 +96,20 @@
       "not_found": "No definition found for ‘{{symbol}}’",
       "pick_definition": "Definitions of ‘{{symbol}}’"
     },
+    "freecad": {
+      "parts": "Parts of the model",
+      "show": "Show {{name}}",
+      "iso": "3D view",
+      "front": "Front",
+      "top": "Top",
+      "right": "Right",
+      "section": "Section",
+      "section_position": "Position of the section",
+      "progress": "Reading the parts: {{count}} / {{total}}",
+      "empty": "This model contains no part to show.",
+      "missing": "{{count}} part(s) cannot be shown: open the file with FreeCAD.",
+      "missing_part": "This part is in another file"
+    },
     "truncated": "Only the first {{count}} rows are shown. Download the file to see them all."
   },
   "ai": {
