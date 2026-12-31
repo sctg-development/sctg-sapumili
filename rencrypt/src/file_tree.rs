@@ -39,6 +39,8 @@ pub const SUPPORTED_EXTENSIONS: &[(&str, FileKind)] = &[
     ("gerber.zip", FileKind::GerberZip),
     ("xlsx", FileKind::Xlsx),
     ("xls", FileKind::Xlsx),
+    // 3D model. The native file is published: the viewer reads it without FreeCAD.
+    ("fcstd", FileKind::FreecadModel),
     ("kicad_sch", FileKind::KicadSchematic),
     ("kicad_pcb", FileKind::KicadBoard),
     ("md", FileKind::Markdown),
@@ -91,6 +93,8 @@ pub enum FileKind {
     GerberZip,
     /// Excel spreadsheet files.
     Xlsx,
+    /// FreeCAD 3D models.
+    FreecadModel,
     /// KiCad schematics, version 6 or later.
     KicadSchematic,
     /// KiCad circuit boards, version 6 or later.
@@ -154,6 +158,7 @@ impl FileKind {
             Self::Xml => "xml",
             Self::GerberZip => "gerber.zip",
             Self::Xlsx => "xlsx",
+            Self::FreecadModel => "fcstd",
             Self::KicadSchematic => "kicad_sch",
             Self::KicadBoard => "kicad_pcb",
             Self::Markdown => "md",
@@ -316,7 +321,7 @@ pub struct ManifestNode {
     /// Short presentation of a section, shown on the home page.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub description: Option<Localized>,
-    /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`,
+    /// Node type: `folder`, `pdf`, `dxf`, `cpp`, `h`, `ts`, `js`, `rs`, `yaml`, `toml`, `json`, `sln`, `vcxproj`, `html`, `gerber.zip`, `xlsx`, `fcstd`,
     /// `kicad_sch`, `kicad_pcb`, `md`, `txt`, `png`, `jpg`, `svg`, `webp`.
     #[serde(rename = "type")]
     pub node_type: String,
@@ -476,6 +481,11 @@ mod tests {
         assert_eq!(FileKind::from_path("file.pdf"), Some(FileKind::Pdf));
         assert_eq!(FileKind::from_path("file.CPP"), Some(FileKind::Cpp));
         assert_eq!(FileKind::from_path("file.xls"), Some(FileKind::Xlsx));
+        // FreeCAD mixes capital and small letters.
+        assert_eq!(
+            FileKind::from_path("file.FCStd"),
+            Some(FileKind::FreecadModel)
+        );
         assert_eq!(FileKind::from_path("file.docx"), None);
     }
 

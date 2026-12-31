@@ -96,6 +96,20 @@
       "not_found": "未找到‘{{symbol}}’的定义",
       "pick_definition": "‘{{symbol}}’的定义"
     },
+    "freecad": {
+      "parts": "模型零件",
+      "show": "显示 {{name}}",
+      "iso": "三维视图",
+      "front": "前视",
+      "top": "俯视",
+      "right": "右视",
+      "section": "剖切",
+      "section_position": "剖切位置",
+      "progress": "正在读取零件：{{count}} / {{total}}",
+      "empty": "此模型不包含可显示的零件。",
+      "missing": "{{count}} 个零件无法显示，请用 FreeCAD 打开文件。",
+      "missing_part": "该零件位于另一个文件中"
+    },
     "truncated": "仅显示前 {{count}} 行。请下载文件以查看全部内容。"
   },
   "ai": {

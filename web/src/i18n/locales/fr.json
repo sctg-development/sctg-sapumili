@@ -96,6 +96,20 @@
       "not_found": "Aucune définition trouvée pour ‘{{symbol}}’",
       "pick_definition": "Définitions de ‘{{symbol}}’"
     },
+    "freecad": {
+      "parts": "Pièces du modèle",
+      "show": "Afficher {{name}}",
+      "iso": "Vue 3D",
+      "front": "Face",
+      "top": "Dessus",
+      "right": "Droite",
+      "section": "Coupe",
+      "section_position": "Position de la coupe",
+      "progress": "Lecture des pièces : {{count}} / {{total}}",
+      "empty": "Ce modèle ne contient aucune pièce à afficher.",
+      "missing": "{{count}} pièce(s) non affichable(s) : ouvrez le fichier avec FreeCAD.",
+      "missing_part": "Cette pièce est dans un autre fichier"
+    },
     "truncated": "Seules les {{count}} premières lignes sont affichées. Téléchargez le fichier pour tout voir."
   },
   "ai": {

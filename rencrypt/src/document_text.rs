@@ -10,7 +10,11 @@
 use crate::{code_index::decode_text, file_tree::FileKind};
 use anyhow::{Context, anyhow};
 use calamine::{Data, Reader};
-use std::{collections::HashSet, io::Cursor, panic};
+use std::{
+    collections::HashSet,
+    io::{Cursor, Read},
+    panic,
+};
 
 /// Text of one part of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +49,7 @@ pub fn extract_text(kind: FileKind, bytes: &[u8]) -> anyhow::Result<Vec<TextPart
         FileKind::Pdf => pdf_pages(bytes)?,
         FileKind::Xlsx => sheets(bytes)?,
         FileKind::Dxf => whole(dxf_text(&decode_text(bytes))),
+        FileKind::FreecadModel => whole(freecad_text(bytes)?),
         FileKind::KicadSchematic | FileKind::KicadBoard => whole(kicad_text(&decode_text(bytes))),
         FileKind::Html => whole(html_text(&decode_text(bytes))),
         // The text of an SVG is mostly drawn as curves, and the rest is not worth a parser.
@@ -219,6 +224,76 @@ fn kicad_text(content: &str) -> String {
     texts.join("\n")
 }
 
+/// Reads the names that the author gave to the parts of a FreeCAD model.
+///
+/// The file is an archive whose `Document.xml` describes the objects. The names given by FreeCAD
+/// itself, such as `Pad001`, are not kept: nobody searches them, and every model has the same ones.
+fn freecad_text(bytes: &[u8]) -> anyhow::Result<String> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).context("cannot open the model")?;
+    let mut content = String::new();
+    archive
+        .by_name("Document.xml")
+        .context("not a FreeCAD model")?
+        .read_to_string(&mut content)
+        .context("cannot read the model")?;
+    let mut seen = HashSet::new();
+    let mut names = Vec::new();
+    // The value of a label is the first one after its name.
+    for property in content.split("<Property name=\"Label\"").skip(1) {
+        let Some((value, _)) = property
+            .split_once("value=\"")
+            .and_then(|(_, rest)| rest.split_once('"'))
+        else {
+            continue;
+        };
+        let value = plain_xml(value);
+        if !is_automatic(&value) && seen.insert(value.clone()) {
+            names.push(value);
+        }
+    }
+    Ok(names.join("\n"))
+}
+
+/// Tells whether FreeCAD chose a name: letters without a space, then perhaps three digits.
+fn is_automatic(name: &str) -> bool {
+    let word = name.trim_end_matches(|letter: char| letter.is_ascii_digit());
+    let digits = name.len() - word.len();
+    // `X-axis` and the like exist in every body.
+    let usual = [
+        "Origin",
+        "Sketch",
+        "Pad",
+        "Pocket",
+        "Fillet",
+        "Chamfer",
+        "Revolution",
+        "Groove",
+        "Hole",
+        "Body",
+        "Part",
+        "Link",
+        "Assembly",
+        "Joints",
+        "Spreadsheet",
+        "Cut",
+        "Fusion",
+        "Common",
+    ];
+    (digits == 0 || digits >= 3) && usual.contains(&word)
+        || name.contains("-axis")
+        || name.contains("-plane")
+}
+
+/// Replaces the codes of XML by their signs.
+fn plain_xml(text: &str) -> String {
+    // `&amp;` comes last, as in a page: `&amp;lt;` is the text `&lt;`.
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
 /// Removes the tags of a page, and the scripts and styles with their content.
 ///
 /// It is enough to search. It is not a protection: the result must never be shown as HTML.
@@ -268,7 +343,7 @@ fn tidy(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{dxf_text, extract_text, html_text, is_searchable, kicad_text};
+    use super::{dxf_text, extract_text, html_text, is_automatic, is_searchable, kicad_text};
     use crate::file_tree::FileKind;
     use calamine::Data;
 
@@ -295,6 +370,18 @@ mod tests {
         assert_eq!(html_text(page), "Zero & span\nend");
     }
 
+    /// The parts are found by the names of their author, not by those of FreeCAD.
+    #[test]
+    fn reads_the_names_of_the_parts() {
+        // The model of the demonstration, made by FreeCAD itself.
+        let model = include_bytes!("../../demo/models/valve.FCStd");
+        let parts = extract_text(FileKind::FreecadModel, model).unwrap();
+        let names: Vec<_> = parts[0].text.lines().collect();
+        assert!(names.contains(&"Glass tube"), "{names:?}");
+        assert!(is_automatic("Pad001") && is_automatic("X-axis"));
+        assert!(!is_automatic("Pad for the pump") && !is_automatic("M5"));
+    }
+
     /// Measurements are left out, references are kept.
     #[test]
     fn keeps_the_useful_cells() {
@@ -307,7 +394,7 @@ mod tests {
     /// A damaged document gives an error, and never stops the program.
     #[test]
     fn reports_damaged_documents() {
-        for kind in [FileKind::Pdf, FileKind::Xlsx] {
+        for kind in [FileKind::Pdf, FileKind::Xlsx, FileKind::FreecadModel] {
             assert!(extract_text(kind, b"not a document").is_err(), "{kind:?}");
         }
         assert!(extract_text(FileKind::Text, b" \n ").unwrap().is_empty());

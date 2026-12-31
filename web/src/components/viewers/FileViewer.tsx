@@ -18,6 +18,7 @@ import ImageViewer, { isImage } from './ImageViewer'
 const AiAskPanel = lazy(() => import('../ai/AiAskPanel'))
 const CodeViewer = lazy(() => import('./CodeViewer'))
 const DxfViewer = lazy(() => import('./DxfViewer'))
+const FreecadViewer = lazy(() => import('./FreecadViewer'))
 const GerberViewer = lazy(() => import('./GerberViewer'))
 const KicadViewer = lazy(() => import('./KicadViewer'))
 const MarkdownViewer = lazy(() => import('./MarkdownViewer'))
@@ -52,6 +53,7 @@ function Viewer({ node, data, nodes, focus, onNavigate }: FileViewerProps) {
     case 'md': return <MarkdownViewer node={node} data={data} nodes={nodes} onNavigate={onNavigate} />
     case 'dxf': return <DxfViewer data={data} fileName={node.name} />
     case 'pdf': return <PdfViewer data={data} fileName={node.name} />
+    case 'fcstd': return <FreecadViewer data={data} />
     case 'gerber.zip': return <GerberViewer data={data} />
     case 'xlsx': return <XlsxViewer data={data} />
     // Types added by a newer version of `rencrypt` can still be downloaded.
